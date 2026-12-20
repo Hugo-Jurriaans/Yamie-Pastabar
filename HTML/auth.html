@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Inloggen - Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/auth.css" />
+  </head>
+  <body>
+    <main class="page">
+      <section class="left-side">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <a class="back-to-menu" href="index.html">← Terug naar menu</a>
+        <div class="intro">
+          <p>Verse pasta. Altijd goed.</p>
+          <h1>Een stap dichterbij<br /><span>jouw favoriete pasta.</span></h1>
+        </div>
+      </section>
+
+      <section class="right-side">
+        <div class="account-box">
+          <div class="tabs">
+            <button id="login-tab" class="tab active" type="button">Inloggen</button>
+            <button id="signup-tab" class="tab" type="button">Registreren</button>
+          </div>
+
+          <form id="login-form" class="form active">
+            <p class="small-title">Welkom terug</p>
+            <h2>Log in op je account</h2>
+            <p class="description">Bekijk je favorieten en bestel sneller dan ooit.</p>
+            <label for="login-email">E-mailadres</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="naam@example.nl" required />
+            <label for="login-password">Wachtwoord</label>
+            <div class="password-box">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Je wachtwoord" minlength="6" required />
+              <button class="show-password" type="button" aria-label="Wachtwoord tonen">◉</button>
+            </div>
+            <div class="options">
+              <label class="remember"><input id="remember-me" type="checkbox" /> Onthoud mij</label>
+              <a id="forgot-password-link" href="#reset-password">Wachtwoord vergeten?</a>
+            </div>
+            <button class="submit-button" type="submit">Inloggen</button>
+            <p class="message" aria-live="polite"></p>
+          </form>
+
+          <form id="signup-form" class="form">
+            <p class="small-title">Nieuw bij Yamie</p>
+            <h2>Maak een account</h2>
+            <p class="description">Voeg je favorieten toe en bestel in een handomdraai.</p>
+            <label for="signup-name">Naam</label>
+            <input id="signup-name" name="name" type="text" autocomplete="name" placeholder="Je naam" required />
+            <label for="signup-email">E-mailadres</label>
+            <input id="signup-email" name="email" type="email" autocomplete="email" placeholder="naam@example.nl" required />
+            <label for="signup-password">Wachtwoord</label>
+            <div class="password-box">
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" placeholder="Minimaal 6 tekens" minlength="6" required />
+              <button class="show-password" type="button" aria-label="Wachtwoord tonen">◉</button>
+            </div>
+            <label class="terms"><input type="checkbox" required /> Ik ga akkoord met de <a href="#">algemene voorwaarden</a></label>
+            <button class="submit-button" type="submit">Account aanmaken</button>
+            <p class="message" aria-live="polite"></p>
+          </form>
+
+          <form id="reset-request-form" class="form">
+            <p class="small-title">Account herstellen</p>
+            <h2>Wachtwoord vergeten?</h2>
+            <p class="description">Vul je e-mailadres in. We sturen je een link om een nieuw wachtwoord in te stellen.</p>
+            <label for="reset-email">E-mailadres</label>
+            <input id="reset-email" name="email" type="email" autocomplete="email" placeholder="naam@example.nl" required />
+            <button class="submit-button" type="submit">Stuur herstellink</button>
+            <button id="back-to-login-from-reset" class="text-button" type="button">Terug naar inloggen</button>
+            <p id="reset-request-message" class="message" aria-live="polite"></p>
+          </form>
+
+          <form id="update-password-form" class="form">
+            <p class="small-title">Account herstellen</p>
+            <h2>Kies een nieuw wachtwoord</h2>
+            <p class="description">Kies een nieuw wachtwoord van minimaal 6 tekens.</p>
+            <label for="new-password">Nieuw wachtwoord</label>
+            <div class="password-box">
+              <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="6" required />
+              <button class="show-password" type="button" aria-label="Wachtwoord tonen">◉</button>
+            </div>
+            <label for="confirm-new-password">Bevestig nieuw wachtwoord</label>
+            <div class="password-box">
+              <input id="confirm-new-password" name="confirm-password" type="password" autocomplete="new-password" minlength="6" required />
+              <button class="show-password" type="button" aria-label="Wachtwoord tonen">◉</button>
+            </div>
+            <button class="submit-button" type="submit">Wachtwoord wijzigen</button>
+            <button id="request-new-reset-link" class="text-button" type="button">Vraag een nieuwe herstellink aan</button>
+            <p id="update-password-message" class="message" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="../JS/auth.js"></script>
+  </body>
+</html>

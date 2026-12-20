@@ -1,0 +1,81 @@
+.menu-header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1000;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6%;
+  background: var(--green);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+.menu-header .logo {
+  color: white;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.menu-header nav {
+  display: flex;
+  gap: 28px;
+}
+
+.menu-header nav a {
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.menu-header nav a.active {
+  border-bottom: 2px solid #f1d2a7;
+  padding-bottom: 6px;
+}
+
+.brand-group .logged-in-name {
+  color: #f1d2a7;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.menu-header nav .logout-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+@media (max-width: 680px) {
+  .menu-header {
+    height: 72px;
+    padding: 0 20px;
+  }
+
+  .menu-header nav {
+    gap: 16px;
+  }
+
+  .brand-group {
+    gap: 8px;
+  }
+
+  .brand-group .logged-in-name {
+    max-width: 100px;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
