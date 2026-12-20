@@ -1,0 +1,95 @@
+.menu-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: calc(84px + 55px) 32px 80px;
+}
+
+.menu-intro {
+  margin-bottom: 38px;
+}
+
+.menu-intro h1 {
+  margin: 8px 0;
+  font-family: Georgia, serif;
+  font-size: 52px;
+}
+
+.menu-intro > p:last-child {
+  margin: 0;
+  color: var(--grey);
+}
+
+.menu-message {
+  margin: 14px 0 0;
+  color: var(--grey);
+  font-size: 14px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.dish-card {
+  overflow: hidden;
+  border: 1px solid #e5dfd2;
+  border-radius: 10px;
+  background: white;
+}
+
+.dish-image {
+  height: 175px;
+  overflow: hidden;
+}
+
+.dish-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.dish-info {
+  min-height: 145px;
+  padding: 20px;
+}
+
+.dish-info h2 {
+  margin: 0 0 8px;
+  font-family: Georgia, serif;
+  font-size: 21px;
+}
+
+.dish-info p {
+  min-height: 40px;
+  margin: 0 0 16px;
+  color: var(--grey);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.dish-info strong {
+  color: var(--red);
+  font-size: 16px;
+}
+
+@media (max-width: 900px) {
+  .menu-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .menu-page {
+    padding: calc(72px + 38px) 20px 60px;
+  }
+
+  .menu-intro h1 {
+    font-size: 42px;
+  }
+
+  .menu-grid {
+    grid-template-columns: 1fr;
+  }
+}

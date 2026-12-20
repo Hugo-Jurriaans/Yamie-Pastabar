@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/navigation.css" />
+    <link rel="stylesheet" href="../CSS/menu.css" />
+  </head>
+  <body>
+    <header class="menu-header">
+      <div class="brand-group">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <span id="user-name" class="logged-in-name" hidden></span>
+      </div>
+      <nav>
+        <a class="active" href="index.html">Menu</a>
+        <a id="login-link" href="auth.html">Inloggen</a>
+        <a id="admin-link" href="admin.html" hidden>Admin</a>
+        <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
+      </nav>
+    </header>
+
+    <main class="menu-page">
+      <section class="menu-intro">
+        <p class="small-title">Verse pasta. Altijd goed.</p>
+        <h1>Ons menu</h1>
+        <p>Dagelijks bereid met verse ingredienten en veel liefde.</p>
+        <p id="menu-message" class="menu-message" aria-live="polite"></p>
+      </section>
+
+      <section class="menu-grid" aria-label="Pastagerechten">
+        <article class="dish-card">
+          <div class="dish-image">
+            <img src="../MEDIA/IMAGES/pasta-pomodoro.jpg" alt="Pasta Pomodoro met tomatensaus en Parmezaan" />
+          </div>
+          <div class="dish-info">
+            <h2>Pomodoro</h2>
+            <p>Tomatensaus, basilicum en Parmezaan.</p>
+            <strong>&euro; 12,50</strong>
+          </div>
+        </article>
+
+        <article class="dish-card">
+          <div class="dish-image">
+            <img src="../MEDIA/IMAGES/pasta-pesto.png" alt="Pasta met groene pesto" />
+          </div>
+          <div class="dish-info">
+            <h2>Pesto verde</h2>
+            <p>Verse pesto, groene asperge en pijnboompitten.</p>
+            <strong>&euro; 14,50</strong>
+          </div>
+        </article>
+
+        <article class="dish-card">
+          <div class="dish-image">
+            <img src="../MEDIA/IMAGES/pasta-carbonara.png" alt="Pasta carbonara met pancetta" />
+          </div>
+          <div class="dish-info">
+            <h2>Carbonara</h2>
+            <p>Gekookte eierroom, pancetta en pecorino.</p>
+            <strong>&euro; 15,50</strong>
+          </div>
+        </article>
+
+        <article class="dish-card">
+          <div class="dish-image">
+            <img src="../MEDIA/IMAGES/pasta-bolognese.png" alt="Pasta met bolognesesaus" />
+          </div>
+          <div class="dish-info">
+            <h2>Bolognese</h2>
+            <p>Lang gekookte rundvleesragout en tomaat.</p>
+            <strong>&euro; 16,50</strong>
+          </div>
+        </article>
+
+        <article class="dish-card">
+          <div class="dish-image">
+            <img src="../MEDIA/IMAGES/pasta-gamberi.png" alt="Pasta met garnalen en tomatensaus" />
+          </div>
+          <div class="dish-info">
+            <h2>Pasta gamberi</h2>
+            <p>Garnalen, knoflook, chili en tomaat.</p>
+            <strong>&euro; 18,50</strong>
+          </div>
+        </article>
+
+        <article class="dish-card">
+          <div class="dish-image">
+            <img src="../MEDIA/IMAGES/pasta-funghi.png" alt="Romige pasta met paddenstoelen" />
+          </div>
+          <div class="dish-info">
+            <h2>Funghi crema</h2>
+            <p>Paddenstoelen, room, knoflook en tijm.</p>
+            <strong>&euro; 14,50</strong>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <script type="module" src="../JS/menu.js"></script>
+  </body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gerechten beheren - Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/navigation.css" />
+    <link rel="stylesheet" href="../CSS/admin.css" />
+  </head>
+  <body>
+    <header class="menu-header">
+      <div class="brand-group">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <span id="user-name" class="logged-in-name" hidden></span>
+      </div>
+      <nav>
+        <a href="index.html">Menu</a>
+        <a id="login-link" href="auth.html">Inloggen</a>
+        <a id="admin-link" class="active" href="admin.html" hidden>Admin</a>
+        <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
+      </nav>
+    </header>
+
+    <main id="admin-page" class="admin-page">
+      <section id="admin-access-message" class="admin-access-message" aria-live="polite">
+        Eigenaarstoegang controleren...
+      </section>
+
+      <section id="admin-panel" hidden>
+        <header class="admin-heading">
+          <div>
+            <p class="small-title">Beheer</p>
+            <h1>Pastagerechten</h1>
+          </div>
+        </header>
+
+        <div class="admin-layout">
+          <form id="dish-form" class="dish-form">
+            <h2 id="dish-form-title">Nieuw gerecht</h2>
+            <input id="dish-id" type="hidden" />
+
+            <label for="dish-title">Naam</label>
+            <input id="dish-title" type="text" maxlength="120" required />
+
+            <label for="dish-description">Beschrijving</label>
+            <textarea id="dish-description" rows="4" required></textarea>
+
+            <label for="dish-price">Prijs (€)</label>
+            <input id="dish-price" type="number" min="0" step="0.01" required />
+
+            <label for="dish-image">Afbeeldingslink</label>
+            <input id="dish-image" type="text" placeholder="https://... of ../MEDIA/IMAGES/..." />
+
+            <div class="admin-form-buttons">
+              <button class="submit-button" type="submit">Gerecht opslaan</button>
+              <button id="cancel-edit" class="secondary-button" type="button" hidden>Annuleren</button>
+            </div>
+            <p id="dish-form-message" class="message" aria-live="polite"></p>
+          </form>
+
+          <section class="dish-admin-list">
+            <h2>Huidige gerechten</h2>
+            <p id="dish-list-message" class="menu-message" aria-live="polite"></p>
+            <div id="dish-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="../JS/admin.js"></script>
+  </body>
+</html>
