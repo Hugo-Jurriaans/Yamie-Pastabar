@@ -200,7 +200,10 @@ CREATE TABLE IF NOT EXISTS public."Orders" (
   subtotal numeric(10, 2) NOT NULL CHECK (subtotal >= 0),
   total numeric(10, 2) NOT NULL CHECK (total = subtotal + delivery_fee),
   status text NOT NULL DEFAULT 'received'
-    CHECK (status IN ('received', 'preparing', 'out_for_delivery', 'completed', 'cancelled')),
+    CHECK (status IN (
+      'received', 'preparing', 'ready_for_delivery',
+      'out_for_delivery', 'delivered', 'completed', 'cancelled'
+    )),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -218,10 +221,61 @@ CREATE INDEX IF NOT EXISTS "Orders_user_created_at_idx"
 CREATE INDEX IF NOT EXISTS "OrderItems_order_id_idx"
   ON public."OrderItems" (order_id);
 
+ALTER TABLE public."Orders"
+  ALTER COLUMN status SET DEFAULT 'received';
+
+DO $$
+DECLARE
+  status_constraint record;
+BEGIN
+  FOR status_constraint IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public."Orders"'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%status%'
+  LOOP
+    EXECUTE format(
+      'ALTER TABLE public."Orders" DROP CONSTRAINT %I',
+      status_constraint.conname
+    );
+  END LOOP;
+END
+$$;
+
+ALTER TABLE public."Orders"
+  ADD CONSTRAINT "Orders_status_check"
+  CHECK (status IN (
+    'received', 'preparing', 'ready_for_delivery',
+    'out_for_delivery', 'delivered', 'completed', 'cancelled'
+  ));
+
 ALTER TABLE public."Orders" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."OrderItems" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public."Orders", public."OrderItems" FROM anon, authenticated;
+GRANT SELECT ON TABLE public."Orders", public."OrderItems" TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."Orders", public."OrderItems" TO service_role;
+
+DROP POLICY IF EXISTS "Customers can view their own orders" ON public."Orders";
+CREATE POLICY "Customers can view their own orders"
+  ON public."Orders"
+  FOR SELECT
+  TO authenticated
+  USING (user_id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS "Customers can view their own order items" ON public."OrderItems";
+CREATE POLICY "Customers can view their own order items"
+  ON public."OrderItems"
+  FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public."Orders" AS customer_order
+      WHERE customer_order.id = public."OrderItems".order_id
+        AND customer_order.user_id = (SELECT auth.uid())
+    )
+  );
 
 DO $$
 DECLARE
@@ -264,12 +318,12 @@ DECLARE
   created_order_id bigint;
 BEGIN
   IF p_user_id IS NULL
-     OR p_postcode IS NULL
-     OR p_postcode !~ '^[0-9]{4}[A-Z]{2}$'
-     OR p_house_number IS NULL
-     OR p_house_number < 1
-     OR p_delivery_address IS NULL
-     OR length(trim(p_delivery_address)) = 0 THEN
+    OR p_postcode IS NULL
+    OR p_postcode !~ '^[0-9]{4}[A-Z]{2}$'
+    OR p_house_number IS NULL
+    OR p_house_number < 1
+    OR p_delivery_address IS NULL
+    OR length(trim(p_delivery_address)) = 0 THEN
     RAISE EXCEPTION 'Het bezorgadres is ongeldig.';
   END IF;
 
@@ -289,9 +343,9 @@ BEGIN
     SELECT 1
     FROM jsonb_to_recordset(p_items) AS item(dish_id text, quantity integer)
     WHERE NULLIF(trim(item.dish_id), '') IS NULL
-       OR item.quantity IS NULL
-       OR item.quantity < 1
-       OR item.quantity > 99
+      OR item.quantity IS NULL
+      OR item.quantity < 1
+      OR item.quantity > 99
   ) THEN
     RAISE EXCEPTION 'Een gerecht of het aantal is ongeldig.';
   END IF;
@@ -368,6 +422,75 @@ REVOKE ALL ON FUNCTION public.create_customer_order(
 GRANT EXECUTE ON FUNCTION public.create_customer_order(
   uuid, text, integer, text, text, integer, jsonb
 ) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.update_customer_order_status(
+  p_user_id uuid,
+  p_order_id bigint,
+  p_expected_status text,
+  p_new_status text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  employee_role text;
+  updated_status text;
+BEGIN
+  SELECT employee.role
+  INTO employee_role
+  FROM public."Employees" AS employee
+  WHERE employee.user_id = p_user_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Dit account heeft geen actieve medewerkersrol.';
+  END IF;
+
+  IF NOT (
+    (
+      employee_role = 'Keuken'
+      AND (
+        (p_expected_status = 'received' AND p_new_status = 'preparing')
+        OR (p_expected_status = 'preparing' AND p_new_status = 'ready_for_delivery')
+      )
+    )
+    OR (
+      employee_role = 'Bezorger'
+      AND (
+        (p_expected_status = 'ready_for_delivery' AND p_new_status = 'out_for_delivery')
+        OR (p_expected_status = 'out_for_delivery' AND p_new_status = 'delivered')
+        OR (p_expected_status = 'delivered' AND p_new_status = 'completed')
+      )
+    )
+  ) THEN
+    RAISE EXCEPTION 'Deze statusovergang is niet toegestaan voor deze medewerkersrol.';
+  END IF;
+
+  UPDATE public."Orders"
+  SET status = p_new_status
+  WHERE id = p_order_id
+    AND status = p_expected_status
+  RETURNING status INTO updated_status;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'De bestelling is ondertussen gewijzigd of bestaat niet meer.';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', p_order_id,
+    'status', updated_status
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.update_customer_order_status(
+  uuid, bigint, text, text
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.update_customer_order_status(
+  uuid, bigint, text, text
+) TO service_role;
+-- Refresh PostgREST's function cache after installing this RPC.
 NOTIFY pgrst, 'reload schema';
 -- CUSTOMER ORDER STORAGE END
 

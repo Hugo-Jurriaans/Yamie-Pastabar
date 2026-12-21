@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../CSS/shared.css" />
     <link rel="stylesheet" href="../CSS/navigation.css" />
     <link rel="stylesheet" href="../CSS/employee.css" />
+    <link rel="stylesheet" href="../CSS/orders.css" />
   </head>
   <body>
     <header class="menu-header">
@@ -16,6 +17,7 @@
       </div>
       <nav>
         <a href="index.html">Menu</a>
+        <a id="orders-link" href="orders.html" hidden>Mijn bestellingen</a>
         <a id="login-link" href="auth.html">Inloggen</a>
         <a id="admin-link" href="admin.html" hidden>Admin</a>
         <a id="delivery-link" href="bezorger.html" hidden>Bezorger</a>
@@ -29,8 +31,14 @@
         Medewerkerstoegang controleren...
       </section>
       <section id="employee-content" class="employee-content" hidden>
-        <p class="small-title">Medewerkers</p>
+        <p class="small-title">Bestellingen beheren</p>
         <h1>Keuken</h1>
+        <div class="order-toolbar">
+          <p id="orders-message" class="order-message" aria-live="polite">Bestellingen laden...</p>
+          <button id="refresh-orders" class="order-refresh-button" type="button">Vernieuwen</button>
+        </div>
+        <div id="orders-list" class="order-list"></div>
+        <p id="orders-empty" class="order-empty" hidden>Er zijn geen openstaande bestellingen voor de keuken.</p>
       </section>
     </main>
 

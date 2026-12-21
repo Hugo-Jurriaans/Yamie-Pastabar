@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mijn bestellingen - Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/navigation.css" />
+    <link rel="stylesheet" href="../CSS/employee.css" />
+    <link rel="stylesheet" href="../CSS/orders.css" />
+  </head>
+  <body>
+    <header class="menu-header">
+      <div class="brand-group">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <span id="user-name" class="logged-in-name" hidden></span>
+      </div>
+      <nav>
+        <a href="index.html">Menu</a>
+        <a id="orders-link" class="active" href="orders.html" hidden>Mijn bestellingen</a>
+        <a id="login-link" href="auth.html">Inloggen</a>
+        <a id="admin-link" href="admin.html" hidden>Admin</a>
+        <a id="delivery-link" href="bezorger.html" hidden>Bezorger</a>
+        <a id="kitchen-link" href="keuken.html" hidden>Keuken</a>
+        <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
+      </nav>
+    </header>
+
+    <main class="employee-page orders-page">
+      <section id="orders-access-message" class="employee-access-message" aria-live="polite">
+        Je bestellingen worden geladen...
+      </section>
+      <a id="orders-login-link" class="reorder-checkout-link" href="auth.html?next=orders.html" hidden>Log in om je bestellingen te bekijken</a>
+      <section id="orders-panel" class="employee-content" hidden>
+        <p class="small-title">Besteloverzicht</p>
+        <h1>Mijn bestellingen</h1>
+        <div class="order-toolbar">
+          <p id="orders-message" class="order-message" aria-live="polite"></p>
+          <button id="refresh-orders" class="order-refresh-button" type="button">Vernieuwen</button>
+        </div>
+        <div id="orders-list" class="order-list"></div>
+        <p id="orders-empty" class="order-empty" hidden>Je hebt nog geen bestellingen geplaatst.</p>
+      </section>
+    </main>
+
+    <script type="module" src="../JS/order-history.js"></script>
+  </body>
+</html>

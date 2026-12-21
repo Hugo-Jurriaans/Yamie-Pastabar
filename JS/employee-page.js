@@ -1,5 +1,6 @@
 import { getValidSession, isOwner } from "./supabase.js";
 import { clearUserNavigation, setupLogout, showUserNavigation } from "./navigation.js";
+import { setupOrderDashboard } from "./order-dashboard.js";
 
 async function setupEmployeePage() {
   const page = document.getElementById("employee-page");
@@ -29,6 +30,7 @@ async function setupEmployeePage() {
 
     message.hidden = true;
     document.getElementById("employee-content").hidden = false;
+    setupOrderDashboard(session, requiredRole);
   } catch (error) {
     message.textContent = "Toegang controleren is mislukt: " + error.message;
   }

@@ -30,5 +30,8 @@
 * Voer in Supabase SQL Editor de sectie `CUSTOMER ORDER STORAGE` uit `SUPABASE_SETUP.sql` uit om de order- en orderregel-tabellen en de beveiligde databasefunctie aan te maken.
 * Publiceer de orderfunctie vanuit de projectmap met `supabase functions deploy create-customer-order --project-ref vttfwwpvrdxapapfwmhc`.
 * Klanten kunnen gerechten toevoegen en aantallen aanpassen in de winkelwagen. Inloggen is vereist voordat ze kunnen afrekenen. De server controleert opnieuw de actuele gerechten en prijzen voordat de bestelling wordt opgeslagen.
+* Voer na de workflowwijzigingen de bijgewerkte sectie `CUSTOMER ORDER STORAGE` opnieuw uit in Supabase SQL Editor. Deploy daarnaast de medewerkersfunctie met `supabase functions deploy manage-orders --project-ref vttfwwpvrdxapapfwmhc`.
+* Keukenmedewerkers verwerken bestellingen van `Ontvangen` naar `In de keuken` en daarna met `Klaar` naar de bezorglijst. Bezorgers zetten ze op `Onderweg`, `Bezorgd` en vervolgens afgerond. Afgeronde bestellingen blijven in Supabase beschikbaar voor de klantgeschiedenis.
+* Ingelogde klanten kunnen via `Mijn bestellingen` hun eerdere bestellingen bekijken en beschikbare gerechten opnieuw aan hun winkelmandje toevoegen.
 * De checkout gebruikt PDOK voor adresopzoeking en de publieke fietsrouter van OSRM voor de route vanaf Weerwal 2, Purmerend. De afstand is maximaal 6 km; tot en met 3 km zijn de bezorgkosten €2,50 en daarboven tot en met 6 km €3,50. De checkout bewaart de bestelling zonder online betaling.
 * Postcode en huisnummer gaan naar PDOK; de gevonden coördinaten gaan naar de publieke OSRM-router. De bestelling met bezorgadres wordt in Supabase opgeslagen.

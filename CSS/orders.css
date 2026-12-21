@@ -1,0 +1,135 @@
+.order-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0 16px;
+}
+
+.order-message {
+  min-height: 20px;
+  margin: 0;
+  color: var(--grey);
+  font-size: 14px;
+}
+
+.order-list {
+  display: grid;
+  gap: 16px;
+}
+
+.order-card {
+  padding: 20px;
+  border: 1px solid #e5dfd2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.order-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.order-card-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 22px;
+}
+
+.order-status {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #fff0c2;
+  color: #5b4300;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.order-card-date,
+.order-card-address,
+.order-card-distance {
+  margin: 12px 0 0;
+  color: var(--grey);
+  font-size: 14px;
+}
+
+.order-card-items {
+  display: grid;
+  gap: 7px;
+  margin: 16px 0;
+  padding: 0 0 0 20px;
+  font-size: 14px;
+}
+
+.order-card-total {
+  margin: 0 0 14px;
+  font-weight: bold;
+}
+
+.order-action-button,
+.order-refresh-button,
+.reorder-button {
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--red);
+  color: #fff;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.order-action-button:disabled,
+.order-refresh-button:disabled,
+.reorder-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.order-refresh-button {
+  flex: 0 0 auto;
+  background: #4b463d;
+}
+
+.order-empty {
+  margin: 16px 0 0;
+  color: var(--grey);
+}
+
+.reorder-message {
+  margin: 12px 0 0;
+  color: var(--grey);
+  font-size: 14px;
+}
+
+.reorder-checkout-link {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--red);
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.orders-page [hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .order-card {
+    padding: 16px;
+  }
+
+  .order-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .order-toolbar {
+    align-items: flex-start;
+  }
+}

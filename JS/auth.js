@@ -2,7 +2,9 @@ import { authRequest, saveSession, updatePassword } from "./supabase.js";
 
 function getPostAuthDestination() {
   const destination = new URLSearchParams(window.location.search).get("next");
-  return destination === "checkout.html" ? destination : "index.html";
+  return destination === "checkout.html" || destination === "orders.html"
+    ? destination
+    : "index.html";
 }
 
 function showAuthForm(formId, showTabs) {

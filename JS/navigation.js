@@ -4,6 +4,7 @@ import { getEmployeeByUserId } from "./employees.js";
 export async function showUserNavigation(session) {
   const userName = document.getElementById("user-name");
   const loginLink = document.getElementById("login-link");
+  const ordersLink = document.getElementById("orders-link");
   const adminLink = document.getElementById("admin-link");
   const deliveryLink = document.getElementById("delivery-link");
   const kitchenLink = document.getElementById("kitchen-link");
@@ -19,6 +20,9 @@ export async function showUserNavigation(session) {
 
   if (loginLink) {
     loginLink.hidden = true;
+  }
+  if (ordersLink) {
+    ordersLink.hidden = false;
   }
   if (adminLink) {
     adminLink.hidden = !isOwner(session.user);
@@ -54,6 +58,7 @@ export async function showUserNavigation(session) {
 export function clearUserNavigation() {
   const userName = document.getElementById("user-name");
   const loginLink = document.getElementById("login-link");
+  const ordersLink = document.getElementById("orders-link");
   const adminLink = document.getElementById("admin-link");
   const deliveryLink = document.getElementById("delivery-link");
   const kitchenLink = document.getElementById("kitchen-link");
@@ -65,6 +70,9 @@ export function clearUserNavigation() {
   }
   if (loginLink) {
     loginLink.hidden = false;
+  }
+  if (ordersLink) {
+    ordersLink.hidden = true;
   }
   if (adminLink) {
     adminLink.hidden = true;
