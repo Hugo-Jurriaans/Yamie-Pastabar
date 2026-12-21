@@ -16,8 +16,11 @@
       </div>
       <nav>
         <a href="index.html">Menu</a>
+        <a id="orders-link" href="orders.html" hidden>Mijn bestellingen</a>
         <a id="login-link" href="auth.html">Inloggen</a>
         <a id="admin-link" class="active" href="admin.html" hidden>Admin</a>
+        <a id="delivery-link" href="bezorger.html" hidden>Bezorger</a>
+        <a id="kitchen-link" href="keuken.html" hidden>Keuken</a>
         <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
       </nav>
     </header>
@@ -44,7 +47,7 @@
             <input id="dish-title" type="text" maxlength="120" required />
 
             <label for="dish-description">Beschrijving</label>
-            <textarea id="dish-description" rows="4" required></textarea>
+            <textarea id="dish-description" rows="3" required></textarea>
 
             <label for="dish-price">Prijs (€)</label>
             <input id="dish-price" type="number" min="0" step="0.01" required />
@@ -65,6 +68,68 @@
             <div id="dish-list"></div>
           </section>
         </div>
+
+        <div class="admin-layout employee-layout">
+          <form id="employee-form" class="employee-form">
+            <h2>Nieuwe medewerker</h2>
+            <p>Maak een account aan dat direct kan inloggen zonder e-mailbevestiging.</p>
+
+            <label for="employee-name">Naam</label>
+            <input id="employee-name" name="name" type="text" autocomplete="name" maxlength="100" required />
+
+            <label for="employee-email">E-mailadres</label>
+            <input id="employee-email" name="email" type="email" autocomplete="email" required />
+
+            <label for="employee-password">Wachtwoord</label>
+            <input id="employee-password" name="password" type="password" autocomplete="new-password" minlength="6" required />
+
+            <label for="employee-role">Rol</label>
+            <select id="employee-role" name="role" required>
+              <option value="Bezorger">Bezorger</option>
+              <option value="Keuken">Keuken</option>
+            </select>
+
+            <button class="submit-button" type="submit">Medewerker aanmaken</button>
+            <p id="employee-form-message" class="message" aria-live="polite"></p>
+          </form>
+
+          <section class="employee-admin-list">
+            <header class="employee-list-heading">
+              <h2>Medewerkers beheren</h2>
+              <button id="refresh-employees" class="secondary-button" type="button">Vernieuwen</button>
+            </header>
+            <p id="employee-list-message" class="menu-message" aria-live="polite"></p>
+            <div id="employee-list"></div>
+          </section>
+        </div>
+
+        <dialog id="employee-edit-dialog" class="employee-edit-dialog">
+          <form id="employee-edit-form" class="employee-form">
+            <h2>Medewerker bewerken</h2>
+            <input id="employee-edit-id" name="userId" type="hidden" />
+
+            <label for="employee-edit-name">Naam</label>
+            <input id="employee-edit-name" name="name" type="text" autocomplete="name" maxlength="100" required />
+
+            <label for="employee-edit-email">E-mailadres</label>
+            <input id="employee-edit-email" name="email" type="email" autocomplete="email" required />
+
+            <label for="employee-edit-password">Nieuw wachtwoord</label>
+            <input id="employee-edit-password" name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Leeg laten om niet te wijzigen" />
+
+            <label for="employee-edit-role">Rol</label>
+            <select id="employee-edit-role" name="role" required>
+              <option value="Bezorger">Bezorger</option>
+              <option value="Keuken">Keuken</option>
+            </select>
+
+            <div class="admin-form-buttons">
+              <button class="submit-button" type="submit">Wijzigingen opslaan</button>
+              <button id="cancel-employee-edit" class="secondary-button" type="button">Annuleren</button>
+            </div>
+            <p id="employee-edit-message" class="message" aria-live="polite"></p>
+          </form>
+        </dialog>
       </section>
     </main>
 

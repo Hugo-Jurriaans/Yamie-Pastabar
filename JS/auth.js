@@ -1,5 +1,12 @@
 import { authRequest, saveSession, updatePassword } from "./supabase.js";
 
+function getPostAuthDestination() {
+  const destination = new URLSearchParams(window.location.search).get("next");
+  return destination === "checkout.html" || destination === "orders.html"
+    ? destination
+    : "index.html";
+}
+
 function showAuthForm(formId, showTabs) {
   document.querySelectorAll(".account-box .form").forEach((form) => {
     form.classList.toggle("active", form.id === formId);
@@ -156,7 +163,7 @@ function setupSignup() {
       });
 
       if (saveSession(result, false)) {
-        window.location.href = "index.html";
+        window.location.href = getPostAuthDestination();
       } else {
         message.textContent = "Controleer je e-mail om je account te bevestigen.";
       }
@@ -193,7 +200,7 @@ function setupLogin() {
         throw new Error("Inloggen is niet gelukt. Probeer het opnieuw.");
       }
 
-      window.location.href = "index.html";
+      window.location.href = getPostAuthDestination();
     } catch (error) {
       message.textContent = error.message;
     } finally {
