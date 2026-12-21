@@ -1,5 +1,6 @@
 import { dishesPath, getHeaders, getValidSession, isOwner, supabaseRequest } from "./supabase.js";
 import { formatPrice, isSafeDishImage, safeImageLink } from "./dish-utils.js";
+import { getEmployees } from "./employees.js";
 import { clearUserNavigation, setupLogout, showUserNavigation } from "./navigation.js";
 
 function makeAdminDish(dish) {
@@ -51,7 +52,7 @@ function makeAdminDish(dish) {
     try {
       const session = await getValidSession();
       if (!session || !isOwner(session.user)) {
-        throw new Error("Je Owner-sessie ontbreekt. Log opnieuw in.");
+        throw new Error("Je Eigenaar-sessie ontbreekt. Log opnieuw in.");
       }
 
       const headers = getHeaders(session.access_token);
@@ -214,7 +215,7 @@ function setupDishForm() {
     try {
       const session = await getValidSession();
       if (!session || !isOwner(session.user)) {
-        throw new Error("Je Owner-sessie ontbreekt. Log opnieuw in.");
+        throw new Error("Je Eigenaar-sessie ontbreekt. Log opnieuw in.");
       }
 
       const headers = getHeaders(session.access_token);
@@ -249,6 +250,202 @@ function setupDishForm() {
   };
 }
 
+function setupEmployeeForm() {
+  const form = document.getElementById("employee-form");
+  if (!form) {
+    return;
+  }
+
+  const message = document.getElementById("employee-form-message");
+  const button = form.querySelector(".submit-button");
+
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+
+    message.textContent = "Medewerker aanmaken...";
+    button.disabled = true;
+
+    try {
+      await employeeAdminRequest({
+        action: "create",
+        name: data.get("name").trim(),
+        email: data.get("email").trim(),
+        password: data.get("password"),
+        role: data.get("role")
+      });
+
+      form.reset();
+      message.textContent = "De medewerker is aangemaakt en kan direct inloggen.";
+      await loadEmployees();
+    } catch (error) {
+      message.textContent = "Medewerker aanmaken is mislukt: " + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+async function employeeAdminRequest(data) {
+  const session = await getValidSession();
+  if (!session || !isOwner(session.user)) {
+    throw new Error("Je Eigenaar-sessie ontbreekt. Log opnieuw in.");
+  }
+
+  const headers = getHeaders(session.access_token);
+  headers["Content-Type"] = "application/json";
+
+  return supabaseRequest("/functions/v1/admin-create-user", {
+    method: "POST",
+    headers: headers,
+    body: JSON.stringify(data)
+  });
+}
+
+async function loadEmployees() {
+  const list = document.getElementById("employee-list");
+  const message = document.getElementById("employee-list-message");
+  if (!list || !message) {
+    return false;
+  }
+
+  message.textContent = "Medewerkers laden...";
+  list.replaceChildren();
+
+  try {
+    const session = await getValidSession();
+    if (!session || !isOwner(session.user)) {
+      throw new Error("Alleen een Eigenaar kan de medewerkerslijst bekijken.");
+    }
+
+    const employees = await getEmployees(session.access_token);
+    employees.forEach((employee) => {
+      list.appendChild(makeEmployeeRow({
+        ...employee,
+        id: employee.user_id
+      }));
+    });
+    message.textContent = employees.length ? "" : "Er zijn nog geen medewerkers.";
+    return true;
+  } catch (error) {
+    message.textContent = "Medewerkers laden is mislukt: " + error.message;
+    return false;
+  }
+}
+
+function makeEmployeeRow(employee) {
+  const row = document.createElement("article");
+  row.className = "employee-admin-item";
+
+  const details = document.createElement("div");
+  details.className = "employee-admin-details";
+
+  const name = document.createElement("h3");
+  name.textContent = employee.name || employee.email;
+
+  const email = document.createElement("p");
+  email.textContent = employee.email;
+
+  const role = document.createElement("span");
+  role.className = "employee-role";
+  role.textContent = employee.role;
+
+  const actions = document.createElement("div");
+  actions.className = "employee-admin-actions";
+
+  const editButton = document.createElement("button");
+  editButton.className = "secondary-button";
+  editButton.type = "button";
+  editButton.textContent = "Bewerken";
+  editButton.onclick = () => {
+    document.getElementById("employee-edit-id").value = employee.id;
+    document.getElementById("employee-edit-name").value = employee.name;
+    document.getElementById("employee-edit-email").value = employee.email;
+    document.getElementById("employee-edit-password").value = "";
+    document.getElementById("employee-edit-role").value = employee.role;
+    document.getElementById("employee-edit-message").textContent = "";
+    document.getElementById("employee-edit-dialog").showModal();
+  };
+
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "danger-button";
+  deleteButton.type = "button";
+  deleteButton.textContent = "Verwijderen";
+  deleteButton.onclick = async () => {
+    if (!window.confirm("Weet je zeker dat je deze medewerker wilt verwijderen?")) {
+      return;
+    }
+
+    deleteButton.disabled = true;
+    document.getElementById("employee-list-message").textContent = "Medewerker verwijderen...";
+    try {
+      await employeeAdminRequest({ action: "delete", userId: employee.id });
+      if (await loadEmployees()) {
+        document.getElementById("employee-list-message").textContent = "De medewerker is verwijderd.";
+      }
+    } catch (error) {
+      document.getElementById("employee-list-message").textContent =
+        "Medewerker verwijderen is mislukt: " + error.message;
+      deleteButton.disabled = false;
+    }
+  };
+
+  details.appendChild(name);
+  details.appendChild(email);
+  actions.appendChild(editButton);
+  actions.appendChild(deleteButton);
+  row.appendChild(details);
+  row.appendChild(role);
+  row.appendChild(actions);
+  return row;
+}
+
+function setupEmployeeEditing() {
+  const dialog = document.getElementById("employee-edit-dialog");
+  const form = document.getElementById("employee-edit-form");
+  const message = document.getElementById("employee-edit-message");
+  const cancelButton = document.getElementById("cancel-employee-edit");
+  const refreshButton = document.getElementById("refresh-employees");
+  const button = form.querySelector(".submit-button");
+
+  refreshButton.onclick = loadEmployees;
+  cancelButton.onclick = () => dialog.close();
+  dialog.onclose = () => {
+    form.reset();
+    message.textContent = "";
+  };
+
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const password = data.get("password");
+    const employee = {
+      action: "update",
+      userId: data.get("userId"),
+      name: data.get("name").trim(),
+      email: data.get("email").trim(),
+      role: data.get("role")
+    };
+    if (password) {
+      employee.password = password;
+    }
+
+    button.disabled = true;
+    message.textContent = "Wijzigingen opslaan...";
+    try {
+      await employeeAdminRequest(employee);
+      dialog.close();
+      if (await loadEmployees()) {
+        document.getElementById("employee-list-message").textContent = "De medewerker is bijgewerkt.";
+      }
+    } catch (error) {
+      message.textContent = "Bijwerken is mislukt: " + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 async function setupAdminPage() {
   const page = document.getElementById("admin-page");
   if (!page) {
@@ -260,23 +457,26 @@ async function setupAdminPage() {
   try {
     const session = await getValidSession();
     if (!session) {
-      message.textContent = "Log in met het Owner-account om gerechten te beheren.";
+      message.textContent = "Log in met het Eigenaar-account om gerechten te beheren.";
       return;
     }
 
-    showUserNavigation(session);
+    await showUserNavigation(session);
 
     if (!isOwner(session.user)) {
-      message.textContent = "Je account heeft geen Owner-toegang.";
+      message.textContent = "Je account heeft geen Eigenaarstoegang.";
       return;
     }
 
     message.hidden = true;
     document.getElementById("admin-panel").hidden = false;
     setupDishForm();
+    setupEmployeeForm();
+    setupEmployeeEditing();
+    await loadEmployees();
     await loadAdminDishes();
   } catch (error) {
-    message.textContent = "Owner-toegang controleren is mislukt: " + error.message;
+    message.textContent = "Eigenaarstoegang controleren is mislukt: " + error.message;
   }
 }
 

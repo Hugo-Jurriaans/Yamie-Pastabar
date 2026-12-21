@@ -1,0 +1,29 @@
+.employee-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: calc(84px + 48px) 32px 80px;
+}
+
+.employee-access-message,
+.employee-content {
+  padding: 24px;
+  border: 1px solid #e5dfd2;
+  border-radius: 10px;
+  background: white;
+}
+
+.employee-content .small-title {
+  margin-bottom: 8px;
+}
+
+.employee-content h1 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 42px;
+}
+
+@media (max-width: 680px) {
+  .employee-page {
+    padding: calc(72px + 32px) 20px 60px;
+  }
+}

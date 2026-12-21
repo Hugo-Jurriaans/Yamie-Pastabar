@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Keuken - Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/navigation.css" />
+    <link rel="stylesheet" href="../CSS/employee.css" />
+  </head>
+  <body>
+    <header class="menu-header">
+      <div class="brand-group">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <span id="user-name" class="logged-in-name" hidden></span>
+      </div>
+      <nav>
+        <a href="index.html">Menu</a>
+        <a id="login-link" href="auth.html">Inloggen</a>
+        <a id="admin-link" href="admin.html" hidden>Admin</a>
+        <a id="delivery-link" href="bezorger.html" hidden>Bezorger</a>
+        <a id="kitchen-link" class="active" href="keuken.html" hidden>Keuken</a>
+        <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
+      </nav>
+    </header>
+
+    <main id="employee-page" class="employee-page" data-required-role="Keuken">
+      <section id="employee-access-message" class="employee-access-message" aria-live="polite">
+        Medewerkerstoegang controleren...
+      </section>
+      <section id="employee-content" class="employee-content" hidden>
+        <p class="small-title">Medewerkers</p>
+        <h1>Keuken</h1>
+      </section>
+    </main>
+
+    <script type="module" src="../JS/employee-page.js"></script>
+  </body>
+</html>

@@ -1,17 +1,20 @@
 import { authRequest, clearSavedSession, getValidSession, isOwner, readSavedSession } from "./supabase.js";
+import { getEmployeeByUserId } from "./employees.js";
 
-export function showUserNavigation(session) {
+export async function showUserNavigation(session) {
   const userName = document.getElementById("user-name");
   const loginLink = document.getElementById("login-link");
   const adminLink = document.getElementById("admin-link");
+  const deliveryLink = document.getElementById("delivery-link");
+  const kitchenLink = document.getElementById("kitchen-link");
   const logoutButton = document.getElementById("logout-button");
 
   if (!userName) {
     return;
   }
 
-  const name = session.user.user_metadata && session.user.user_metadata.name;
-  userName.textContent = name || session.user.email;
+  const metadataName = session.user.user_metadata && session.user.user_metadata.name;
+  userName.textContent = metadataName || session.user.email;
   userName.hidden = false;
 
   if (loginLink) {
@@ -20,15 +23,40 @@ export function showUserNavigation(session) {
   if (adminLink) {
     adminLink.hidden = !isOwner(session.user);
   }
+
+  if (deliveryLink) {
+    deliveryLink.hidden = true;
+  }
+  if (kitchenLink) {
+    kitchenLink.hidden = true;
+  }
   if (logoutButton) {
     logoutButton.hidden = false;
   }
+
+  let employee = null;
+  if (!isOwner(session.user)) {
+    employee = await getEmployeeByUserId(session.user.id, session.access_token);
+    if (employee) {
+      userName.textContent = employee.name || employee.email;
+      if (deliveryLink) {
+        deliveryLink.hidden = employee.role !== "Bezorger";
+      }
+      if (kitchenLink) {
+        kitchenLink.hidden = employee.role !== "Keuken";
+      }
+    }
+  }
+
+  return employee;
 }
 
 export function clearUserNavigation() {
   const userName = document.getElementById("user-name");
   const loginLink = document.getElementById("login-link");
   const adminLink = document.getElementById("admin-link");
+  const deliveryLink = document.getElementById("delivery-link");
+  const kitchenLink = document.getElementById("kitchen-link");
   const logoutButton = document.getElementById("logout-button");
 
   if (userName) {
@@ -40,6 +68,12 @@ export function clearUserNavigation() {
   }
   if (adminLink) {
     adminLink.hidden = true;
+  }
+  if (deliveryLink) {
+    deliveryLink.hidden = true;
+  }
+  if (kitchenLink) {
+    kitchenLink.hidden = true;
   }
   if (logoutButton) {
     logoutButton.hidden = true;
@@ -56,10 +90,10 @@ export async function showLoggedInUser() {
   try {
     const session = await getValidSession();
     if (session) {
-      showUserNavigation(session);
+      await showUserNavigation(session);
     }
   } catch (error) {
-    console.error("Supabase-sessie controleren is mislukt:", error);
+    console.error("Navigatiegegevens laden is mislukt:", error);
   }
 }
 

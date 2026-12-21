@@ -6,6 +6,112 @@ ALTER TABLE public."Dishes"
   ADD COLUMN IF NOT EXISTS "isVisible" boolean NOT NULL DEFAULT true;
 NOTIFY pgrst, 'reload schema';
 
+-- EMPLOYEE TABLE INITIALIZATION START
+-- Run this whole marked section to create Employees, configure access, and
+-- import Auth users that already have a Bezorger or Keuken role.
+CREATE TABLE IF NOT EXISTS public."Employees" (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  email text NOT NULL UNIQUE,
+  role text NOT NULL CHECK (role IN ('Bezorger', 'Keuken')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public."Employees" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public."Employees" FROM anon, authenticated;
+GRANT SELECT ON TABLE public."Employees" TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."Employees" TO service_role;
+
+DROP POLICY IF EXISTS "Owners can view employees" ON public."Employees";
+CREATE POLICY "Owners can view employees"
+  ON public."Employees"
+  FOR SELECT
+  TO authenticated
+  USING (
+    (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true'
+  );
+
+DROP POLICY IF EXISTS "Employees can view their own profile" ON public."Employees";
+CREATE POLICY "Employees can view their own profile"
+  ON public."Employees"
+  FOR SELECT
+  TO authenticated
+  USING (user_id = (SELECT auth.uid()));
+
+CREATE OR REPLACE FUNCTION public.sync_employee_record()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.raw_app_meta_data ->> 'role' IN ('Bezorger', 'Keuken')
+    AND NEW.email IS NOT NULL THEN
+    INSERT INTO public."Employees" (
+      user_id, name, email, role, created_at, updated_at
+    )
+    VALUES (
+      NEW.id,
+      COALESCE(NULLIF(NEW.raw_user_meta_data ->> 'name', ''), NEW.email),
+      NEW.email,
+      NEW.raw_app_meta_data ->> 'role',
+      NEW.created_at,
+      COALESCE(NEW.updated_at, NEW.created_at)
+    )
+    ON CONFLICT (user_id) DO UPDATE
+    SET name = EXCLUDED.name,
+        email = EXCLUDED.email,
+        role = EXCLUDED.role,
+        updated_at = now();
+  ELSE
+    DELETE FROM public."Employees"
+    WHERE user_id = NEW.id;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_employee_record() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS sync_employee_record ON auth.users;
+DROP TRIGGER IF EXISTS sync_employee_record_insert ON auth.users;
+DROP TRIGGER IF EXISTS sync_employee_record_update ON auth.users;
+
+CREATE TRIGGER sync_employee_record_insert
+  AFTER INSERT
+  ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_employee_record();
+
+CREATE TRIGGER sync_employee_record_update
+  AFTER UPDATE OF email, raw_user_meta_data, raw_app_meta_data
+  ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_employee_record();
+
+INSERT INTO public."Employees" (user_id, name, email, role, created_at, updated_at)
+SELECT
+  users.id,
+  COALESCE(NULLIF(users.raw_user_meta_data ->> 'name', ''), users.email),
+  users.email,
+  users.raw_app_meta_data ->> 'role',
+  users.created_at,
+  COALESCE(users.updated_at, users.created_at)
+FROM auth.users AS users
+WHERE users.raw_app_meta_data ->> 'role' IN ('Bezorger', 'Keuken')
+  AND users.email IS NOT NULL
+ON CONFLICT (user_id) DO UPDATE
+SET name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    role = EXCLUDED.role,
+    updated_at = now();
+
+NOTIFY pgrst, 'reload schema';
+-- EMPLOYEE TABLE INITIALIZATION END
+
+-- DISHES SETUP START
 ALTER TABLE public."Dishes" ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON TABLE public."Dishes" TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON TABLE public."Dishes" TO authenticated;
@@ -78,6 +184,7 @@ CREATE POLICY "Owners can delete dishes"
   USING (
     (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true'
   );
+-- DISHES SETUP END
 
 DO $$
 DECLARE
