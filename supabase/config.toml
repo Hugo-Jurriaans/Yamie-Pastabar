@@ -1,2 +1,5 @@
 [functions.admin-create-user]
 verify_jwt = false
+
+[functions.create-customer-order]
+verify_jwt = false

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Afrekenen - Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/navigation.css" />
+    <link rel="stylesheet" href="../CSS/checkout.css" />
+  </head>
+  <body>
+    <header class="menu-header">
+      <div class="brand-group">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <span id="user-name" class="logged-in-name" hidden></span>
+      </div>
+      <nav>
+        <a href="index.html">Menu</a>
+        <a id="login-link" href="auth.html">Inloggen</a>
+        <a id="admin-link" href="admin.html" hidden>Admin</a>
+        <a id="delivery-link" href="bezorger.html" hidden>Bezorger</a>
+        <a id="kitchen-link" href="keuken.html" hidden>Keuken</a>
+        <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
+      </nav>
+    </header>
+
+    <main class="checkout-page">
+      <h1>Afrekenen</h1>
+      <p id="checkout-access-message" class="checkout-message" aria-live="polite">
+        Je account wordt gecontroleerd...
+      </p>
+      <a id="checkout-login-link" class="checkout-menu-link" href="auth.html?next=checkout.html" hidden>Inloggen</a>
+      <a id="checkout-menu-link" class="checkout-menu-link" href="index.html" hidden>Terug naar het menu</a>
+
+      <section id="checkout-panel" class="checkout-layout" hidden>
+        <section class="checkout-card">
+          <h2>Jouw bestelling</h2>
+          <p id="checkout-cart-message" class="checkout-message"></p>
+          <div id="checkout-items" class="checkout-items"></div>
+          <div class="checkout-totals">
+            <div><span>Subtotaal</span><strong id="checkout-subtotal">&euro; 0,00</strong></div>
+            <div><span>Bezorgkosten</span><strong id="checkout-delivery-fee">Nog niet berekend</strong></div>
+            <div class="checkout-grand-total"><span>Totaal</span><strong id="checkout-total">Nog niet berekend</strong></div>
+          </div>
+        </section>
+
+        <section class="checkout-card">
+          <h2>Bezorgadres</h2>
+          <p>Vul je Nederlandse postcode en huisnummer in om de fietsafstand te controleren.</p>
+          <form id="delivery-form" class="delivery-form">
+            <label for="delivery-postcode">Postcode</label>
+            <input id="delivery-postcode" name="postcode" type="text" autocomplete="postal-code" maxlength="7" placeholder="1441 AL" required />
+
+            <label for="delivery-house-number">Huisnummer</label>
+            <input id="delivery-house-number" name="houseNumber" type="number" min="1" max="99999" autocomplete="address-line2" required />
+
+            <label for="delivery-addition">Huisnummertoevoeging (optioneel)</label>
+            <input id="delivery-addition" name="addition" type="text" maxlength="10" placeholder="bijv. A of 2" />
+
+            <button id="calculate-delivery" class="secondary-button" type="button">Controleer bezorgafstand</button>
+          </form>
+          <p id="delivery-quote-message" class="checkout-message" aria-live="polite"></p>
+          <button id="place-order-button" class="submit-button" type="button" disabled>Bestelling plaatsen</button>
+          <p id="place-order-message" class="checkout-message" aria-live="polite"></p>
+        </section>
+      </section>
+
+      <section id="order-confirmation" class="checkout-card" hidden>
+        <p class="small-title">Bedankt voor je bestelling</p>
+        <h2>Je bestelling is geplaatst</h2>
+        <p id="order-confirmation-details"></p>
+        <a class="checkout-menu-link" href="index.html">Terug naar het menu</a>
+      </section>
+    </main>
+
+    <script type="module" src="../JS/checkout.js"></script>
+  </body>
+</html>
