@@ -74,6 +74,37 @@
           <p id="shop-hours-message" class="message" aria-live="polite"></p>
         </form>
 
+        <div class="shop-date-management">
+          <section class="shop-date-panel">
+            <h2>Extra sluitingsdagen</h2>
+            <p>Sluit de winkel op een specifieke datum, onafhankelijk van de normale weekopeningstijden.</p>
+            <form id="shop-closure-form" class="shop-closure-form">
+              <label for="shop-closure-date">
+                Datum
+                <input id="shop-closure-date" name="date" type="date" required />
+              </label>
+              <label for="shop-closure-reason">
+                Reden (optioneel)
+                <input id="shop-closure-reason" name="reason" type="text" maxlength="120" />
+              </label>
+              <button id="save-shop-closure" class="submit-button" type="submit">Datum sluiten</button>
+            </form>
+            <p id="shop-closure-message" class="message" aria-live="polite"></p>
+            <div id="shop-closure-list" class="shop-closure-list"></div>
+          </section>
+
+          <section class="shop-date-panel">
+            <h2>Feestdagen in Nederland</h2>
+            <p>Open gebruikt het normale weekrooster. Valt de feestdag op een normaal gesloten dag, dan blijft de winkel gesloten.</p>
+            <label class="holiday-year-label" for="holiday-year">
+              Jaar
+              <select id="holiday-year"></select>
+            </label>
+            <p id="holiday-message" class="message" aria-live="polite"></p>
+            <div id="holiday-list" class="holiday-list"></div>
+          </section>
+        </div>
+
         <div class="admin-layout">
           <form id="dish-form" class="dish-form">
             <h2 id="dish-form-title">Nieuw gerecht</h2>

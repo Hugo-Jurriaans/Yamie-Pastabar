@@ -39,19 +39,45 @@ type ShopStatus = {
   isOpen: boolean;
   dayOfWeek: number;
   dayName: string;
+  date: string;
+  isDateClosed: boolean;
+  closureReason: string | null;
   openingTime: string | null;
   closingTime: string | null;
+};
+
+type WeatherStatus = {
+  weatherCode: number;
+  rainIntensity: "light" | "moderate" | "heavy" | null;
 };
 
 const restaurantOrigin = "4.94727118,52.5107366";
 const pdokEndpoint = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
 const bikeOsrmEndpoint = "https://routing.openstreetmap.de/routed-bike/route/v1/driving";
+const weatherCacheMilliseconds = 10 * 60 * 1000;
+const rainIntensityByWeatherCode: Record<number, WeatherStatus["rainIntensity"]> = {
+  51: "light",
+  53: "moderate",
+  55: "heavy",
+  56: "light",
+  57: "moderate",
+  61: "light",
+  63: "moderate",
+  65: "heavy",
+  66: "light",
+  67: "heavy",
+  80: "light",
+  81: "moderate",
+  82: "heavy"
+};
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json"
 };
+let weatherCache: { status: WeatherStatus; expiresAt: number } | null = null;
+let weatherRequest: Promise<WeatherStatus> | null = null;
 
 class DeliveryRangeError extends Error {
   distanceMeters: number;
@@ -63,8 +89,8 @@ class DeliveryRangeError extends Error {
 }
 
 class ShopClosedError extends Error {
-  constructor() {
-    super("De winkel is momenteel gesloten en neemt geen bestellingen aan.");
+  constructor(message = "De winkel is momenteel gesloten en neemt geen bestellingen aan.") {
+    super(message);
   }
 }
 
@@ -280,13 +306,16 @@ function normalizeCartItems(value: unknown): CartItem[] | null {
   return items.every((item) => item !== null) ? items as CartItem[] : null;
 }
 
-function getNetherlandsDayAndTime(): { dayOfWeek: number; time: string } {
+function getNetherlandsDayAndTime(): { dayOfWeek: number; time: string; date: string } {
   const date = new Date();
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Amsterdam",
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
     hourCycle: "h23"
   }).formatToParts(date);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
@@ -301,13 +330,16 @@ function getNetherlandsDayAndTime(): { dayOfWeek: number; time: string } {
   };
 
   if (typeof values.weekday !== "string" || days[values.weekday] === undefined
-      || typeof values.hour !== "string" || typeof values.minute !== "string") {
+      || typeof values.hour !== "string" || typeof values.minute !== "string"
+      || typeof values.year !== "string" || typeof values.month !== "string"
+      || typeof values.day !== "string") {
     throw new Error("De Nederlandse datum en tijd konden niet worden bepaald.");
   }
 
   return {
     dayOfWeek: days[values.weekday],
-    time: values.hour + ":" + values.minute
+    time: values.hour + ":" + values.minute,
+    date: values.year + "-" + values.month + "-" + values.day
   };
 }
 
@@ -328,17 +360,30 @@ function isWithinHours(time: string, openingTime: string | null, closingTime: st
 async function getShopStatus(config: SupabaseConfig): Promise<ShopStatus> {
   const now = getNetherlandsDayAndTime();
   const previousDay = (now.dayOfWeek + 6) % 7;
-  const result = await requestJson(
-    config.supabaseUrl
-      + "/rest/v1/ShopHours?select=day_of_week,opening_time,closing_time&order=day_of_week.asc",
-    {
-      apikey: config.serviceRoleKey,
-      Authorization: "Bearer " + config.serviceRoleKey
-    }
-  );
+  const serviceHeaders = {
+    apikey: config.serviceRoleKey,
+    Authorization: "Bearer " + config.serviceRoleKey
+  };
+  const [result, closureResult] = await Promise.all([
+    requestJson(
+      config.supabaseUrl
+        + "/rest/v1/ShopHours?select=day_of_week,opening_time,closing_time&order=day_of_week.asc",
+      serviceHeaders
+    ),
+    requestJson(
+      config.supabaseUrl
+        + "/rest/v1/ShopClosures?select=closed_date,reason&closed_date=eq."
+        + now.date
+        + "&limit=1",
+      serviceHeaders
+    )
+  ]);
 
   if (!result.response.ok || !Array.isArray(result.data)) {
     throw new Error(getErrorMessage(result.data, "De openingstijden konden niet worden geladen."));
+  }
+  if (!closureResult.response.ok || !Array.isArray(closureResult.data)) {
+    throw new Error(getErrorMessage(closureResult.data, "De sluitingsdagen konden niet worden geladen."));
   }
 
   const hours = result.data.filter((row): row is WeeklyShopHour =>
@@ -348,6 +393,7 @@ async function getShopStatus(config: SupabaseConfig): Promise<ShopStatus> {
   );
   const today = hours.find((row) => row.day_of_week === now.dayOfWeek);
   const yesterday = hours.find((row) => row.day_of_week === previousDay);
+  const dateClosure = closureResult.data[0] as JsonObject | undefined;
   const todayOpeningTime = today?.opening_time?.slice(0, 5) || null;
   const todayClosingTime = today?.closing_time?.slice(0, 5) || null;
   const yesterdayOpeningTime = yesterday?.opening_time?.slice(0, 5) || null;
@@ -362,14 +408,72 @@ async function getShopStatus(config: SupabaseConfig): Promise<ShopStatus> {
   );
 
   return {
-    isOpen: isOpenToday || isOpenFromPreviousDay,
+    isOpen: !dateClosure && (isOpenToday || isOpenFromPreviousDay),
     dayOfWeek: now.dayOfWeek,
     dayName: new Intl.DateTimeFormat("nl-NL", {
       timeZone: "Europe/Amsterdam",
       weekday: "long"
     }).format(new Date()),
+    date: now.date,
+    isDateClosed: Boolean(dateClosure),
+    closureReason: typeof dateClosure?.reason === "string" ? dateClosure.reason : null,
     openingTime: todayOpeningTime,
     closingTime: todayClosingTime
+  };
+}
+
+async function getWeatherStatus(): Promise<WeatherStatus> {
+  if (weatherCache && weatherCache.expiresAt > Date.now()) {
+    return weatherCache.status;
+  }
+  if (weatherRequest) {
+    return weatherRequest;
+  }
+
+  weatherRequest = fetchWeatherStatus();
+  try {
+    const status = await weatherRequest;
+    weatherCache = {
+      status: status,
+      expiresAt: Date.now() + weatherCacheMilliseconds
+    };
+    return status;
+  } finally {
+    weatherRequest = null;
+  }
+}
+
+async function fetchWeatherStatus(): Promise<WeatherStatus> {
+  const search = new URLSearchParams({
+    latitude: "52.5107366",
+    longitude: "4.94727118",
+    current: "weather_code",
+    timezone: "Europe/Amsterdam"
+  });
+  const response = await fetch(
+    "https://api.open-meteo.com/v1/forecast?" + search.toString()
+  );
+  const result = await readJson(response);
+  if (!response.ok || !result || typeof result !== "object") {
+    throw new Error(getErrorMessage(result, "Open-Meteo kon het actuele weer niet ophalen."));
+  }
+
+  const current = (result as JsonObject).current;
+  if (!current || typeof current !== "object") {
+    throw new Error("Open-Meteo stuurde geen actuele weergegevens terug.");
+  }
+
+  const weatherCode = (current as JsonObject).weather_code;
+  if (typeof weatherCode !== "number"
+      || !Number.isInteger(weatherCode)
+      || weatherCode < 0
+      || weatherCode > 99) {
+    throw new Error("Open-Meteo stuurde een ongeldige weercode terug.");
+  }
+
+  return {
+    weatherCode: weatherCode,
+    rainIntensity: rainIntensityByWeatherCode[weatherCode] || null
   };
 }
 
@@ -400,7 +504,8 @@ async function handleRequest(request: Request): Promise<Response> {
 
   const data = payload as JsonObject;
   const action = data.action;
-  if (action !== "quote" && action !== "create" && action !== "shop-status") {
+  if (action !== "quote" && action !== "create"
+      && action !== "shop-status" && action !== "weather-status") {
     return jsonResponse({ message: "De opgegeven actie wordt niet ondersteund." }, 400);
   }
 
@@ -433,6 +538,10 @@ async function handleRequest(request: Request): Promise<Response> {
       return jsonResponse({ message: "Je account kon niet worden gecontroleerd." }, 401);
     }
 
+    if (action === "weather-status") {
+      return jsonResponse(await getWeatherStatus());
+    }
+
     const address = normalizeAddress(data);
     if (!address) {
       return jsonResponse({ message: "Vul een geldige Nederlandse postcode en huisnummer in." }, 400);
@@ -445,7 +554,9 @@ async function handleRequest(request: Request): Promise<Response> {
 
     const initialShopStatus = await getShopStatus(config);
     if (!initialShopStatus.isOpen) {
-      throw new ShopClosedError();
+      throw new ShopClosedError(initialShopStatus.isDateClosed
+        ? "De winkel is op deze datum gesloten en neemt geen bestellingen aan."
+        : undefined);
     }
 
     const items = normalizeCartItems(data.items);
@@ -456,7 +567,9 @@ async function handleRequest(request: Request): Promise<Response> {
     const quote = await calculateDeliveryQuote(address);
     const finalShopStatus = await getShopStatus(config);
     if (!finalShopStatus.isOpen) {
-      throw new ShopClosedError();
+      throw new ShopClosedError(finalShopStatus.isDateClosed
+        ? "De winkel is op deze datum gesloten en neemt geen bestellingen aan."
+        : undefined);
     }
 
     const adminHeaders = {
@@ -499,6 +612,12 @@ async function handleRequest(request: Request): Promise<Response> {
     if (action === "shop-status") {
       return jsonResponse(
         { message: "Openingstijden controleren is mislukt: " + (error as Error).message },
+        502
+      );
+    }
+    if (action === "weather-status") {
+      return jsonResponse(
+        { message: "Het actuele weer controleren is mislukt: " + (error as Error).message },
         502
       );
     }

@@ -2,7 +2,7 @@ import { dishesPath, getHeaders, getValidSession, supabaseRequest } from "./supa
 import { formatPrice } from "./dish-utils.js";
 import { getCart, clearCart } from "./cart.js";
 import { setupLogout, showUserNavigation } from "./navigation.js";
-import { getShopStatus } from "./shop.js";
+import { getShopStatus, getWeatherStatus } from "./shop.js";
 
 let currentQuote = null;
 let cartItems = [];
@@ -16,9 +16,11 @@ async function refreshShopStatus() {
   try {
     const status = await getShopStatus();
     shopIsOpen = status.isOpen;
-    statusMessage.textContent = shopIsOpen
-      ? "De winkel is geopend. Je kunt je bestelling plaatsen."
-      : "De winkel is momenteel gesloten. Bestellen is tijdelijk niet mogelijk.";
+    statusMessage.textContent = status.isDateClosed
+      ? "De winkel is op deze datum gesloten" + (status.closureReason ? ": " + status.closureReason : ".")
+      : shopIsOpen
+        ? "De winkel is geopend. Je kunt je bestelling plaatsen."
+        : "De winkel is momenteel gesloten. Bestellen is tijdelijk niet mogelijk.";
   } catch {
     shopIsOpen = false;
     statusMessage.textContent = "Openingstijden konden niet worden gecontroleerd. Bestellen is tijdelijk niet mogelijk.";
@@ -28,6 +30,26 @@ async function refreshShopStatus() {
     orderButton.disabled = true;
   }
   return shopIsOpen;
+}
+
+async function refreshWeatherMessage() {
+  const weatherMessage = document.getElementById("weather-status");
+  weatherMessage.textContent = "Actueel weer controleren...";
+
+  try {
+    const weather = await getWeatherStatus();
+    const rainDescription = {
+      light: "lichte regen",
+      moderate: "matige regen",
+      heavy: "hevige regen"
+    };
+    weatherMessage.textContent = weather.rainIntensity
+      ? "Er is momenteel " + rainDescription[weather.rainIntensity]
+        + ". Je bestelling kan door het weer langer duren dan gebruikelijk."
+      : "";
+  } catch (error) {
+    weatherMessage.textContent = "Het actuele weer kon niet worden gecontroleerd: " + error.message;
+  }
 }
 
 function getAddressFormValues() {
@@ -260,6 +282,7 @@ async function setupCheckout() {
     const hasAvailableItems = renderOrderItems(dishes);
     if (hasAvailableItems) {
       setupAddressCheck();
+      refreshWeatherMessage();
     }
 
     accessMessage.hidden = true;

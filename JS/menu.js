@@ -28,6 +28,10 @@ async function refreshShopStatus() {
     const status = await getShopStatus();
     shopIsOpen = status.isOpen;
     updateShopStatus();
+    if (status.isDateClosed) {
+      statusMessage.textContent = "De winkel is op deze datum gesloten"
+        + (status.closureReason ? ": " + status.closureReason : ".");
+    }
   } catch {
     shopIsOpen = false;
     updateShopStatus();

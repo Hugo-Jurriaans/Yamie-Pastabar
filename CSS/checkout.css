@@ -34,7 +34,7 @@
   font-size: 25px;
 }
 
-.checkout-card > p:not(.small-title, .checkout-message) {
+.checkout-card > p:not(.small-title, .checkout-message, .weather-attribution) {
   margin: 0 0 18px;
   color: var(--grey);
   font-size: 14px;
@@ -120,6 +120,16 @@
   color: var(--grey);
   font-size: 14px;
   line-height: 1.45;
+}
+
+.weather-attribution {
+  margin: -10px 0 16px;
+  color: var(--grey);
+  font-size: 11px;
+}
+
+.weather-attribution a {
+  color: var(--green);
 }
 
 .checkout-menu-link {

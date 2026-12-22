@@ -35,16 +35,19 @@
 
 * Bezorgers kunnen bestellingen bekijken en de status veranderen van "In de keuken" naar "Onderweg" en vervolgens "Bezorgd" daarna kunnen ze de bestelling afronden.
 
-# Openingstijden per dag
+# Openingstijden en sluitingsdagen
 
-* Voer in de Supabase SQL Editor eerst de sectie `SHOP OPENING HOURS` uit `SUPABASE_SETUP.sql` uit. Voer daarna ook de bijgewerkte sectie `CUSTOMER ORDER STORAGE` uit om de controle tijdens het plaatsen van bestellingen toe te voegen.
+* Voer in de Supabase SQL Editor de secties `SHOP OPENING HOURS`, `SHOP DATE CLOSURES` en daarna `CUSTOMER ORDER STORAGE` uit `SUPABASE_SETUP.sql` uit.
 * De Eigenaar kan daarna in de beheerspagina een weekdag kiezen, de openingstijd en sluitingstijd instellen en die dag opslaan. Vink "Deze dag gesloten" aan om de dag te sluiten.
 * De tijden gebruiken de tijdzone Europe/Amsterdam. Als de sluitingstijd eerder is dan de openingstijd, loopt de opening door tot na middernacht. Dezelfde openings- en sluitingstijd is niet toegestaan.
 * Menu en checkout tonen of de winkel open is en blokkeren bestellen wanneer de winkel gesloten is. De orderfunctie en database controleren dit ook opnieuw.
-* Publiceer na de SQL-wijzigingen de bijgewerkte Edge Function vanuit de projectmap:
+* De Eigenaar kan extra sluitingsdagen op specifieke datums instellen en die datums later weer openstellen.
+* Het feestdagenoverzicht in de beheerspagina gebruikt Nager.Date voor Nederland en toont het huidige en volgende jaar. Een feestdag kan open of gesloten worden gezet; open gebruikt de normale openingstijden voor die weekdag.
+* Checkout leest de actuele Open-Meteo-weercode en toont bij lichte, matige of hevige regen een melding dat de bestelling langer kan duren. Een storing bij de weerservice blokkeert het plaatsen van bestellingen niet.
+* Dit persoonlijke project gebruikt de gratis Open-Meteo API voor niet-commercieel gebruik. De weeropvraag loopt via de Edge Function; er is geen API-sleutel nodig.
 
 ```powershell
-npx supabase functions deploy create-customer-order --project-ref <PROJECT_REF>
+npx supabase functions deploy create-customer-order --project-ref YOUR_PROJECT_REF
 ```
 
-Vervang `<PROJECT_REF>` door de projectreferentie van Supabase. Als de Supabase CLI nog niet beschikbaar is, installeer die eerst of gebruik de CLI vanuit een omgeving waar deze al is ingesteld.
+Vervang `YOUR_PROJECT_REF` door je Supabase-projectreferentie. Als de Supabase CLI nog niet beschikbaar is, installeer die eerst of gebruik de CLI vanuit een omgeving waar deze al is ingesteld.
