@@ -2,9 +2,55 @@ import { dishesPath, getHeaders, getValidSession, supabaseRequest } from "./supa
 import { formatPrice } from "./dish-utils.js";
 import { getCart, clearCart } from "./cart.js";
 import { setupLogout, showUserNavigation } from "./navigation.js";
+import { getShopStatus, getWeatherStatus } from "./shop.js";
 
 let currentQuote = null;
 let cartItems = [];
+let shopIsOpen = false;
+
+async function refreshShopStatus() {
+  const statusMessage = document.getElementById("checkout-shop-status");
+  const orderButton = document.getElementById("place-order-button");
+  statusMessage.textContent = "Openingstijden controleren...";
+
+  try {
+    const status = await getShopStatus();
+    shopIsOpen = status.isOpen;
+    statusMessage.textContent = status.isDateClosed
+      ? "De winkel is op deze datum gesloten" + (status.closureReason ? ": " + status.closureReason : ".")
+      : shopIsOpen
+        ? "De winkel is geopend. Je kunt je bestelling plaatsen."
+        : "De winkel is momenteel gesloten. Bestellen is tijdelijk niet mogelijk.";
+  } catch {
+    shopIsOpen = false;
+    statusMessage.textContent = "Openingstijden konden niet worden gecontroleerd. Bestellen is tijdelijk niet mogelijk.";
+  }
+
+  if (!shopIsOpen) {
+    orderButton.disabled = true;
+  }
+  return shopIsOpen;
+}
+
+async function refreshWeatherMessage() {
+  const weatherMessage = document.getElementById("weather-status");
+  weatherMessage.textContent = "Actueel weer controleren...";
+
+  try {
+    const weather = await getWeatherStatus();
+    const rainDescription = {
+      light: "lichte regen",
+      moderate: "matige regen",
+      heavy: "hevige regen"
+    };
+    weatherMessage.textContent = weather.rainIntensity
+      ? "Er is momenteel " + rainDescription[weather.rainIntensity]
+        + ". Je bestelling kan door het weer langer duren dan gebruikelijk."
+      : "";
+  } catch (error) {
+    weatherMessage.textContent = "Het actuele weer kon niet worden gecontroleerd: " + error.message;
+  }
+}
 
 function getAddressFormValues() {
   const formData = new FormData(document.getElementById("delivery-form"));
@@ -88,7 +134,7 @@ function renderDeliveryQuote(quote) {
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   document.getElementById("checkout-total").textContent =
     formatPrice(subtotal + Number(quote.deliveryFee));
-  document.getElementById("place-order-button").disabled = false;
+  document.getElementById("place-order-button").disabled = !shopIsOpen;
 }
 
 function clearDeliveryQuote() {
@@ -129,6 +175,7 @@ function setupAddressCheck() {
         return;
       }
 
+      await refreshShopStatus();
       const quote = await requestOrderFunction(currentSession, {
         action: "quote",
         postcode: address.postcode,
@@ -165,6 +212,12 @@ function setupAddressCheck() {
         return;
       }
 
+      const isShopOpen = await refreshShopStatus();
+      if (!isShopOpen) {
+        orderMessage.textContent = "Bestellen is alleen mogelijk tijdens de openingstijden.";
+        return;
+      }
+
       const result = await requestOrderFunction(currentSession, {
         action: "create",
         postcode: address.postcode,
@@ -183,7 +236,8 @@ function setupAddressCheck() {
         "Je ordernummer is " + result.order.id + ". Totaal: " + formatPrice(result.order.total) + ".";
     } catch (error) {
       orderMessage.textContent = "Bestelling plaatsen is mislukt: " + error.message;
-      orderButton.disabled = false;
+      await refreshShopStatus();
+      orderButton.disabled = !shopIsOpen || !currentQuote;
     }
   };
 
@@ -217,6 +271,8 @@ async function setupCheckout() {
       throw new Error("Een gerecht in je winkelmandje heeft een ongeldig nummer.");
     }
 
+    await refreshShopStatus();
+
     const dishes = await supabaseRequest(
       dishesPath + "?select=id,title,price,isVisible&isVisible=eq.true&id=in.(" + dishIds.map(encodeURIComponent).join(",") + ")",
       { method: "GET", headers: getHeaders(session.access_token) }
@@ -226,6 +282,7 @@ async function setupCheckout() {
     const hasAvailableItems = renderOrderItems(dishes);
     if (hasAvailableItems) {
       setupAddressCheck();
+      refreshWeatherMessage();
     }
 
     accessMessage.hidden = true;

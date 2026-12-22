@@ -1,6 +1,6 @@
 ## Yamie-Pastabar
 
-# STAP 1:
+# STAP 1: Inloggen en Maken 
 
 * Je kan zonder in te loggen de menupagina bekijken, van daar kan je vervolgens inloggen via de navigatiebalk.
 * Nadat jij je hebt geregistreert zult u een E-mail krijgen van Supabase om uw account te bevestigen.
@@ -16,7 +16,7 @@
 * U kunt in de navigatiebalk gerechten toevoegen, veranderen, verwijderen of tijdlijk aan / uit zetten.
 * Om een gerecht toe te voegen heeft het een valide Naam, beschrijving, prijs en foto nodig.
 
-# STAP 2: 
+# STAP 2: Bestellen en Behandelen
 
 * De Eigenaar kan nu accounts maken voor de keuken en bezorgers in de beheerspagina.
 * Een klant kan nu een bestelling maken in het menu, nadat hun selectie klaar is kunnen zij hun postcode en hun huisnummer invullen in de checkout pagina.
@@ -33,4 +33,10 @@
 # Email: bezorger@bezorger.com
 # Wachtwoord: BEZORGER123
 
-* Bezorgers kunnen bestellingen bekijke en de status veranderen van "In de keuken" naar "Onderweg" en vervolgens "Bezorgd" daarna kunnen ze de bestelling afronden.
+* Bezorgers kunnen bestellingen bekijken en de status veranderen van "In de keuken" naar "Onderweg" en vervolgens "Bezorgd" daarna kunnen ze de bestelling afronden.
+
+# Stap 3: Opening en sluitingsdagen
+
+* Eigenaar kan in de Beheerspagina Openingstijden en sluitingstijden op specifieke dagen instellen.
+* Eigenaar kan op een specifieke datum of feestdag de winkel openen en sluiten.
+* Wanneer de shop is gesloten kunnen klanten geen bestellingen maken.

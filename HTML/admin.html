@@ -38,6 +38,73 @@
           </div>
         </header>
 
+        <form id="shop-hours-form" class="shop-hours-panel">
+          <div>
+            <h2>Openingstijden</h2>
+            <p>Stel openingstijden per dag in. Schakel een dag uit om de winkel die dag te sluiten.</p>
+            <p id="shop-hours-status" class="shop-hours-status" aria-live="polite">Openingstijden laden...</p>
+          </div>
+          <div class="shop-hours-fields">
+            <label for="shop-day-select">
+              Dag
+              <select id="shop-day-select" name="dayOfWeek" required>
+                <option value="1">Maandag</option>
+                <option value="2">Dinsdag</option>
+                <option value="3">Woensdag</option>
+                <option value="4">Donderdag</option>
+                <option value="5">Vrijdag</option>
+                <option value="6">Zaterdag</option>
+                <option value="0">Zondag</option>
+              </select>
+            </label>
+            <label for="shop-opening-time">
+              Open vanaf
+              <input id="shop-opening-time" name="openingTime" type="time" />
+            </label>
+            <label for="shop-closing-time">
+              Sluit om
+              <input id="shop-closing-time" name="closingTime" type="time" />
+            </label>
+            <label class="shop-day-closed-label" for="shop-day-closed">
+              <input id="shop-day-closed" name="closed" type="checkbox" />
+              Deze dag gesloten
+            </label>
+            <button id="save-shop-hours" class="submit-button" type="submit">Openingstijden opslaan</button>
+          </div>
+          <p id="shop-hours-message" class="message" aria-live="polite"></p>
+        </form>
+
+        <div class="shop-date-management">
+          <section class="shop-date-panel">
+            <h2>Extra sluitingsdagen</h2>
+            <p>Sluit de winkel op een specifieke datum, onafhankelijk van de normale weekopeningstijden.</p>
+            <form id="shop-closure-form" class="shop-closure-form">
+              <label for="shop-closure-date">
+                Datum
+                <input id="shop-closure-date" name="date" type="date" required />
+              </label>
+              <label for="shop-closure-reason">
+                Reden (optioneel)
+                <input id="shop-closure-reason" name="reason" type="text" maxlength="120" />
+              </label>
+              <button id="save-shop-closure" class="submit-button" type="submit">Datum sluiten</button>
+            </form>
+            <p id="shop-closure-message" class="message" aria-live="polite"></p>
+            <div id="shop-closure-list" class="shop-closure-list"></div>
+          </section>
+
+          <section class="shop-date-panel">
+            <h2>Feestdagen in Nederland</h2>
+            <p>Open gebruikt het normale weekrooster. Valt de feestdag op een normaal gesloten dag, dan blijft de winkel gesloten.</p>
+            <label class="holiday-year-label" for="holiday-year">
+              Jaar
+              <select id="holiday-year"></select>
+            </label>
+            <p id="holiday-message" class="message" aria-live="polite"></p>
+            <div id="holiday-list" class="holiday-list"></div>
+          </section>
+        </div>
+
         <div class="admin-layout">
           <form id="dish-form" class="dish-form">
             <h2 id="dish-form-title">Nieuw gerecht</h2>
