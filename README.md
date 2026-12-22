@@ -33,4 +33,18 @@
 # Email: bezorger@bezorger.com
 # Wachtwoord: BEZORGER123
 
-* Bezorgers kunnen bestellingen bekijke en de status veranderen van "In de keuken" naar "Onderweg" en vervolgens "Bezorgd" daarna kunnen ze de bestelling afronden.
+* Bezorgers kunnen bestellingen bekijken en de status veranderen van "In de keuken" naar "Onderweg" en vervolgens "Bezorgd" daarna kunnen ze de bestelling afronden.
+
+# Openingstijden per dag
+
+* Voer in de Supabase SQL Editor eerst de sectie `SHOP OPENING HOURS` uit `SUPABASE_SETUP.sql` uit. Voer daarna ook de bijgewerkte sectie `CUSTOMER ORDER STORAGE` uit om de controle tijdens het plaatsen van bestellingen toe te voegen.
+* De Eigenaar kan daarna in de beheerspagina een weekdag kiezen, de openingstijd en sluitingstijd instellen en die dag opslaan. Vink "Deze dag gesloten" aan om de dag te sluiten.
+* De tijden gebruiken de tijdzone Europe/Amsterdam. Als de sluitingstijd eerder is dan de openingstijd, loopt de opening door tot na middernacht. Dezelfde openings- en sluitingstijd is niet toegestaan.
+* Menu en checkout tonen of de winkel open is en blokkeren bestellen wanneer de winkel gesloten is. De orderfunctie en database controleren dit ook opnieuw.
+* Publiceer na de SQL-wijzigingen de bijgewerkte Edge Function vanuit de projectmap:
+
+```powershell
+npx supabase functions deploy create-customer-order --project-ref <PROJECT_REF>
+```
+
+Vervang `<PROJECT_REF>` door de projectreferentie van Supabase. Als de Supabase CLI nog niet beschikbaar is, installeer die eerst of gebruik de CLI vanuit een omgeving waar deze al is ingesteld.

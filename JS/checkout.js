@@ -2,9 +2,33 @@ import { dishesPath, getHeaders, getValidSession, supabaseRequest } from "./supa
 import { formatPrice } from "./dish-utils.js";
 import { getCart, clearCart } from "./cart.js";
 import { setupLogout, showUserNavigation } from "./navigation.js";
+import { getShopStatus } from "./shop.js";
 
 let currentQuote = null;
 let cartItems = [];
+let shopIsOpen = false;
+
+async function refreshShopStatus() {
+  const statusMessage = document.getElementById("checkout-shop-status");
+  const orderButton = document.getElementById("place-order-button");
+  statusMessage.textContent = "Openingstijden controleren...";
+
+  try {
+    const status = await getShopStatus();
+    shopIsOpen = status.isOpen;
+    statusMessage.textContent = shopIsOpen
+      ? "De winkel is geopend. Je kunt je bestelling plaatsen."
+      : "De winkel is momenteel gesloten. Bestellen is tijdelijk niet mogelijk.";
+  } catch {
+    shopIsOpen = false;
+    statusMessage.textContent = "Openingstijden konden niet worden gecontroleerd. Bestellen is tijdelijk niet mogelijk.";
+  }
+
+  if (!shopIsOpen) {
+    orderButton.disabled = true;
+  }
+  return shopIsOpen;
+}
 
 function getAddressFormValues() {
   const formData = new FormData(document.getElementById("delivery-form"));
@@ -88,7 +112,7 @@ function renderDeliveryQuote(quote) {
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   document.getElementById("checkout-total").textContent =
     formatPrice(subtotal + Number(quote.deliveryFee));
-  document.getElementById("place-order-button").disabled = false;
+  document.getElementById("place-order-button").disabled = !shopIsOpen;
 }
 
 function clearDeliveryQuote() {
@@ -129,6 +153,7 @@ function setupAddressCheck() {
         return;
       }
 
+      await refreshShopStatus();
       const quote = await requestOrderFunction(currentSession, {
         action: "quote",
         postcode: address.postcode,
@@ -165,6 +190,12 @@ function setupAddressCheck() {
         return;
       }
 
+      const isShopOpen = await refreshShopStatus();
+      if (!isShopOpen) {
+        orderMessage.textContent = "Bestellen is alleen mogelijk tijdens de openingstijden.";
+        return;
+      }
+
       const result = await requestOrderFunction(currentSession, {
         action: "create",
         postcode: address.postcode,
@@ -183,7 +214,8 @@ function setupAddressCheck() {
         "Je ordernummer is " + result.order.id + ". Totaal: " + formatPrice(result.order.total) + ".";
     } catch (error) {
       orderMessage.textContent = "Bestelling plaatsen is mislukt: " + error.message;
-      orderButton.disabled = false;
+      await refreshShopStatus();
+      orderButton.disabled = !shopIsOpen || !currentQuote;
     }
   };
 
@@ -216,6 +248,8 @@ async function setupCheckout() {
     if (dishIds.some((id) => !/^\d+$/.test(id))) {
       throw new Error("Een gerecht in je winkelmandje heeft een ongeldig nummer.");
     }
+
+    await refreshShopStatus();
 
     const dishes = await supabaseRequest(
       dishesPath + "?select=id,title,price,isVisible&isVisible=eq.true&id=in.(" + dishIds.map(encodeURIComponent).join(",") + ")",

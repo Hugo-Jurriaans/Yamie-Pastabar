@@ -29,6 +29,20 @@ type CartItem = {
   quantity: number;
 };
 
+type WeeklyShopHour = {
+  day_of_week: number;
+  opening_time: string | null;
+  closing_time: string | null;
+};
+
+type ShopStatus = {
+  isOpen: boolean;
+  dayOfWeek: number;
+  dayName: string;
+  openingTime: string | null;
+  closingTime: string | null;
+};
+
 const restaurantOrigin = "4.94727118,52.5107366";
 const pdokEndpoint = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
 const bikeOsrmEndpoint = "https://routing.openstreetmap.de/routed-bike/route/v1/driving";
@@ -45,6 +59,12 @@ class DeliveryRangeError extends Error {
   constructor(distanceMeters: number) {
     super("Dit adres ligt buiten ons bezorggebied van 6 km.");
     this.distanceMeters = distanceMeters;
+  }
+}
+
+class ShopClosedError extends Error {
+  constructor() {
+    super("De winkel is momenteel gesloten en neemt geen bestellingen aan.");
   }
 }
 
@@ -260,18 +280,105 @@ function normalizeCartItems(value: unknown): CartItem[] | null {
   return items.every((item) => item !== null) ? items as CartItem[] : null;
 }
 
+function getNetherlandsDayAndTime(): { dayOfWeek: number; time: string } {
+  const date = new Date();
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Amsterdam",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const days: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6
+  };
+
+  if (typeof values.weekday !== "string" || days[values.weekday] === undefined
+      || typeof values.hour !== "string" || typeof values.minute !== "string") {
+    throw new Error("De Nederlandse datum en tijd konden niet worden bepaald.");
+  }
+
+  return {
+    dayOfWeek: days[values.weekday],
+    time: values.hour + ":" + values.minute
+  };
+}
+
+function isWithinHours(time: string, openingTime: string | null, closingTime: string | null): boolean {
+  if (!openingTime || !closingTime) {
+    return false;
+  }
+
+  if (closingTime > openingTime) {
+    return time >= openingTime && time < closingTime;
+  }
+  if (closingTime < openingTime) {
+    return time >= openingTime;
+  }
+  return false;
+}
+
+async function getShopStatus(config: SupabaseConfig): Promise<ShopStatus> {
+  const now = getNetherlandsDayAndTime();
+  const previousDay = (now.dayOfWeek + 6) % 7;
+  const result = await requestJson(
+    config.supabaseUrl
+      + "/rest/v1/ShopHours?select=day_of_week,opening_time,closing_time&order=day_of_week.asc",
+    {
+      apikey: config.serviceRoleKey,
+      Authorization: "Bearer " + config.serviceRoleKey
+    }
+  );
+
+  if (!result.response.ok || !Array.isArray(result.data)) {
+    throw new Error(getErrorMessage(result.data, "De openingstijden konden niet worden geladen."));
+  }
+
+  const hours = result.data.filter((row): row is WeeklyShopHour =>
+    Boolean(row)
+    && typeof row === "object"
+    && Number.isInteger((row as WeeklyShopHour).day_of_week)
+  );
+  const today = hours.find((row) => row.day_of_week === now.dayOfWeek);
+  const yesterday = hours.find((row) => row.day_of_week === previousDay);
+  const todayOpeningTime = today?.opening_time?.slice(0, 5) || null;
+  const todayClosingTime = today?.closing_time?.slice(0, 5) || null;
+  const yesterdayOpeningTime = yesterday?.opening_time?.slice(0, 5) || null;
+  const yesterdayClosingTime = yesterday?.closing_time?.slice(0, 5) || null;
+  const isOpenToday = Boolean(today && isWithinHours(now.time, todayOpeningTime, todayClosingTime));
+  const isOpenFromPreviousDay = Boolean(
+    yesterday
+    && yesterdayOpeningTime
+    && yesterdayClosingTime
+    && yesterdayOpeningTime > yesterdayClosingTime
+    && now.time < yesterdayClosingTime
+  );
+
+  return {
+    isOpen: isOpenToday || isOpenFromPreviousDay,
+    dayOfWeek: now.dayOfWeek,
+    dayName: new Intl.DateTimeFormat("nl-NL", {
+      timeZone: "Europe/Amsterdam",
+      weekday: "long"
+    }).format(new Date()),
+    openingTime: todayOpeningTime,
+    closingTime: todayClosingTime
+  };
+}
+
 async function handleRequest(request: Request): Promise<Response> {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
   if (request.method !== "POST") {
     return jsonResponse({ message: "Deze aanvraagmethode wordt niet ondersteund." }, 405);
-  }
-
-  const authorization = request.headers.get("Authorization");
-  const bearerMatch = authorization && authorization.match(/^Bearer\s+(.+)$/i);
-  if (!bearerMatch) {
-    return jsonResponse({ message: "Log in om je bestelling te plaatsen." }, 401);
   }
 
   let config: SupabaseConfig;
@@ -293,11 +400,21 @@ async function handleRequest(request: Request): Promise<Response> {
 
   const data = payload as JsonObject;
   const action = data.action;
-  if (action !== "quote" && action !== "create") {
+  if (action !== "quote" && action !== "create" && action !== "shop-status") {
     return jsonResponse({ message: "De opgegeven actie wordt niet ondersteund." }, 400);
   }
 
   try {
+    if (action === "shop-status") {
+      return jsonResponse(await getShopStatus(config));
+    }
+
+    const authorization = request.headers.get("Authorization");
+    const bearerMatch = authorization && authorization.match(/^Bearer\s+(.+)$/i);
+    if (!bearerMatch) {
+      return jsonResponse({ message: "Log in om je bestelling te plaatsen." }, 401);
+    }
+
     const userHeaders = {
       apikey: config.anonKey,
       Authorization: bearerMatch[0]
@@ -326,12 +443,22 @@ async function handleRequest(request: Request): Promise<Response> {
       return jsonResponse({ ...quote });
     }
 
+    const initialShopStatus = await getShopStatus(config);
+    if (!initialShopStatus.isOpen) {
+      throw new ShopClosedError();
+    }
+
     const items = normalizeCartItems(data.items);
     if (!items) {
       return jsonResponse({ message: "Je bestelling bevat geen geldige gerechten." }, 400);
     }
 
     const quote = await calculateDeliveryQuote(address);
+    const finalShopStatus = await getShopStatus(config);
+    if (!finalShopStatus.isOpen) {
+      throw new ShopClosedError();
+    }
+
     const adminHeaders = {
       apikey: config.serviceRoleKey,
       Authorization: "Bearer " + config.serviceRoleKey,
@@ -366,6 +493,15 @@ async function handleRequest(request: Request): Promise<Response> {
 
     return jsonResponse({ order: orderResult.data });
   } catch (error) {
+    if (error instanceof ShopClosedError) {
+      return jsonResponse({ message: error.message }, 403);
+    }
+    if (action === "shop-status") {
+      return jsonResponse(
+        { message: "Openingstijden controleren is mislukt: " + (error as Error).message },
+        502
+      );
+    }
     if (error instanceof DeliveryRangeError) {
       return jsonResponse({
         message: error.message,

@@ -2,6 +2,38 @@ import { dishesPath, getHeaders, getValidSession, supabaseRequest } from "./supa
 import { formatPrice, safeImageLink } from "./dish-utils.js";
 import { setupLogout, showLoggedInUser } from "./navigation.js";
 import { getCart, saveCart } from "./cart.js";
+import { getShopStatus } from "./shop.js";
+
+let shopIsOpen = false;
+
+function updateShopStatus() {
+  const statusMessage = document.getElementById("shop-status-message");
+  const checkoutButton = document.getElementById("checkout-button");
+  const addButtons = document.querySelectorAll(".add-to-cart");
+
+  addButtons.forEach((button) => {
+    button.disabled = !shopIsOpen;
+  });
+  checkoutButton.disabled = !shopIsOpen || getCart().length === 0;
+  statusMessage.textContent = shopIsOpen
+    ? "We zijn momenteel geopend en nemen bestellingen aan."
+    : "We zijn momenteel gesloten. Je kunt bestellen tijdens de openingstijden.";
+}
+
+async function refreshShopStatus() {
+  const statusMessage = document.getElementById("shop-status-message");
+  statusMessage.textContent = "Openingstijden controleren...";
+
+  try {
+    const status = await getShopStatus();
+    shopIsOpen = status.isOpen;
+    updateShopStatus();
+  } catch {
+    shopIsOpen = false;
+    updateShopStatus();
+    statusMessage.textContent = "Openingstijden konden niet worden gecontroleerd. Bestellen is tijdelijk niet mogelijk.";
+  }
+}
 
 function makeDishCard(dish) {
   const card = document.createElement("article");
@@ -46,6 +78,11 @@ function makeDishCard(dish) {
 }
 
 function addDishToCart(dish) {
+  if (!shopIsOpen) {
+    document.getElementById("cart-message").textContent = "Bestellen is alleen mogelijk tijdens de openingstijden.";
+    return;
+  }
+
   const cart = getCart();
   const cartItem = cart.find((item) => item.dishId === String(dish.id));
 
@@ -151,7 +188,7 @@ function renderCart() {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   emptyMessage.hidden = cart.length > 0;
   total.textContent = formatPrice(subtotal);
-  checkoutButton.disabled = cart.length === 0;
+  checkoutButton.disabled = cart.length === 0 || !shopIsOpen;
 }
 
 function refreshCartFromMenu(dishes) {
@@ -194,6 +231,7 @@ export async function loadMenuDishes() {
       grid.appendChild(makeDishCard(dish));
     });
     message.textContent = "";
+    updateShopStatus();
     renderCart();
   } catch (error) {
     message.textContent = "Het menu kon niet worden geladen: " + error.message;
@@ -205,6 +243,12 @@ document.getElementById("checkout-button").onclick = async () => {
   message.textContent = "";
 
   try {
+    await refreshShopStatus();
+    if (!shopIsOpen) {
+      message.textContent = "Bestellen is alleen mogelijk tijdens de openingstijden.";
+      return;
+    }
+
     const session = await getValidSession();
     if (!session) {
       window.location.href = "auth.html?next=checkout.html";
@@ -221,3 +265,5 @@ setupLogout();
 showLoggedInUser();
 renderCart();
 loadMenuDishes();
+refreshShopStatus();
+window.setInterval(refreshShopStatus, 60 * 1000);
