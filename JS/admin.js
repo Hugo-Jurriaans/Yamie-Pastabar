@@ -3,6 +3,17 @@ import { formatPrice, isSafeDishImage, safeImageLink } from "./dish-utils.js";
 import { getEmployees } from "./employees.js";
 import { clearUserNavigation, setupLogout, showUserNavigation } from "./navigation.js";
 
+const shopHoursPath = "/rest/v1/ShopHours";
+const weekdayNames = [
+  "zondag",
+  "maandag",
+  "dinsdag",
+  "woensdag",
+  "donderdag",
+  "vrijdag",
+  "zaterdag"
+];
+
 function makeAdminDish(dish) {
   const row = document.createElement("article");
   row.className = "dish-admin-item";
@@ -169,6 +180,149 @@ async function loadAdminDishes() {
     message.textContent = dishes.length ? "" : "Er zijn nog geen gerechten.";
   } catch (error) {
     message.textContent = "Gerechten laden is mislukt: " + error.message;
+  }
+}
+
+async function loadShopHours() {
+  const form = document.getElementById("shop-hours-form");
+  const status = document.getElementById("shop-hours-status");
+  const message = document.getElementById("shop-hours-message");
+  const saveButton = document.getElementById("save-shop-hours");
+  const daySelect = document.getElementById("shop-day-select");
+  const openingInput = document.getElementById("shop-opening-time");
+  const closingInput = document.getElementById("shop-closing-time");
+  const closedInput = document.getElementById("shop-day-closed");
+  const weeklyHours = new Map();
+
+  function updateTimeInputAvailability() {
+    openingInput.disabled = closedInput.checked;
+    closingInput.disabled = closedInput.checked;
+    openingInput.required = !closedInput.checked;
+    closingInput.required = !closedInput.checked;
+  }
+
+  function updateTimeInputs() {
+    const hours = weeklyHours.get(Number(daySelect.value));
+    openingInput.value = hours && hours.openingTime ? hours.openingTime : "";
+    closingInput.value = hours && hours.closingTime ? hours.closingTime : "";
+    closedInput.checked = !hours || !hours.openingTime || !hours.closingTime;
+    updateTimeInputAvailability();
+    updateSelectedDayStatus();
+  }
+
+  function updateSelectedDayStatus() {
+    const hours = weeklyHours.get(Number(daySelect.value));
+    const dayName = weekdayNames[Number(daySelect.value)];
+    status.textContent = hours && hours.openingTime && hours.closingTime
+      ? dayName + ": open " + hours.openingTime + " – " + hours.closingTime
+      : dayName + ": gesloten.";
+  }
+
+  function getCurrentNetherlandsDay() {
+    const weekday = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Amsterdam",
+      weekday: "short"
+    }).format(new Date());
+    const dayNumbers = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return dayNumbers[weekday];
+  }
+
+  daySelect.onchange = updateTimeInputs;
+  closedInput.onchange = updateTimeInputAvailability;
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const dayOfWeek = Number(daySelect.value);
+    const isClosed = closedInput.checked;
+    const openingTime = isClosed ? null : openingInput.value;
+    const closingTime = isClosed ? null : closingInput.value;
+
+    if (!isClosed && (!openingTime || !closingTime)) {
+      message.textContent = "Vul zowel de openingstijd als de sluitingstijd in.";
+      return;
+    }
+    if (!isClosed && openingTime === closingTime) {
+      message.textContent = "De openings- en sluitingstijd mogen niet hetzelfde zijn.";
+      return;
+    }
+
+    saveButton.disabled = true;
+    message.textContent = "Openingstijden opslaan...";
+
+    try {
+      const session = await getValidSession();
+      if (!session || !isOwner(session.user)) {
+        throw new Error("Je Eigenaar-sessie ontbreekt. Log opnieuw in.");
+      }
+
+      const headers = getHeaders(session.access_token);
+      headers["Content-Type"] = "application/json";
+      headers.Prefer = "return=representation";
+      const updatedSettings = await supabaseRequest(
+        shopHoursPath + "?day_of_week=eq." + dayOfWeek,
+        {
+          method: "PATCH",
+          headers: headers,
+          body: JSON.stringify({
+            opening_time: openingTime,
+            closing_time: closingTime
+          })
+        }
+      );
+      if (!Array.isArray(updatedSettings) || updatedSettings.length !== 1) {
+        throw new Error("De openingstijden konden niet worden opgeslagen. Voer de bijgewerkte SQL-setup uit.");
+      }
+
+      weeklyHours.set(dayOfWeek, { openingTime: openingTime, closingTime: closingTime });
+      updateSelectedDayStatus();
+      message.textContent = "Openingstijden opgeslagen.";
+    } catch (error) {
+      message.textContent = "Openingstijden opslaan is mislukt: " + error.message;
+    } finally {
+      saveButton.disabled = false;
+    }
+  };
+
+  saveButton.disabled = true;
+  status.textContent = "Openingstijden laden...";
+  message.textContent = "";
+
+  try {
+    const session = await getValidSession();
+    if (!session || !isOwner(session.user)) {
+      throw new Error("Alleen een Eigenaar kan openingstijden beheren.");
+    }
+
+    const settings = await supabaseRequest(
+      shopHoursPath + "?select=day_of_week,opening_time,closing_time&order=day_of_week.asc",
+      { method: "GET", headers: getHeaders(session.access_token) }
+    );
+    if (!Array.isArray(settings) || settings.length !== 7) {
+      throw new Error("Weekopeningstijden ontbreken. Voer de bijgewerkte sectie SHOP OPENING HOURS uit in Supabase.");
+    }
+
+    settings.forEach((setting) => {
+      const openingTime = typeof setting.opening_time === "string"
+        ? setting.opening_time.slice(0, 5)
+        : null;
+      const closingTime = typeof setting.closing_time === "string"
+        ? setting.closing_time.slice(0, 5)
+        : null;
+      weeklyHours.set(Number(setting.day_of_week), {
+        openingTime: openingTime,
+        closingTime: closingTime
+      });
+    });
+
+    const currentDay = getCurrentNetherlandsDay();
+    if (currentDay !== undefined && weeklyHours.has(currentDay)) {
+      daySelect.value = String(currentDay);
+    }
+    updateTimeInputs();
+  } catch (error) {
+    status.textContent = "Openingstijden konden niet worden geladen.";
+    message.textContent = error.message;
+  } finally {
+    saveButton.disabled = false;
   }
 }
 
@@ -473,6 +627,7 @@ async function setupAdminPage() {
     setupDishForm();
     setupEmployeeForm();
     setupEmployeeEditing();
+    await loadShopHours();
     await loadEmployees();
     await loadAdminDishes();
   } catch (error) {

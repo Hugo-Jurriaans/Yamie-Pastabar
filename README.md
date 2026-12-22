@@ -27,8 +27,10 @@
 
 # Bestellingen plaatsen
 
-* Voer in Supabase SQL Editor de sectie `CUSTOMER ORDER STORAGE` uit `SUPABASE_SETUP.sql` uit om de order- en orderregel-tabellen en de beveiligde databasefunctie aan te maken.
+* Voer in Supabase SQL Editor de secties `SHOP OPENING HOURS` en `CUSTOMER ORDER STORAGE` uit `SUPABASE_SETUP.sql` uit om de weekopeningstijden en ordertabellen aan te maken. De SQL migreert eerder ingestelde algemene openingstijden naar alle dagen; pas daarna per dag aan in Admin.
 * Publiceer de orderfunctie vanuit de projectmap met `supabase functions deploy create-customer-order --project-ref vttfwwpvrdxapapfwmhc`.
+* Stel in het adminpaneel per weekdag de openingstijden in of vink aan dat die dag gesloten is. De winkelstatus gebruikt de Nederlandse tijdzone; de sluitingstijd is exclusief.
+* Nieuwe installaties beginnen gesloten totdat de Eigenaar uren heeft ingesteld. Deploy de bijgewerkte `create-customer-order`-functie opnieuw nadat je de SQL-secties hebt uitgevoerd.
 * Klanten kunnen gerechten toevoegen en aantallen aanpassen in de winkelwagen. Inloggen is vereist voordat ze kunnen afrekenen. De server controleert opnieuw de actuele gerechten en prijzen voordat de bestelling wordt opgeslagen.
 * Voer na de workflowwijzigingen de bijgewerkte sectie `CUSTOMER ORDER STORAGE` opnieuw uit in Supabase SQL Editor. Deploy daarnaast de medewerkersfunctie met `supabase functions deploy manage-orders --project-ref vttfwwpvrdxapapfwmhc`.
 * Keukenmedewerkers verwerken bestellingen van `Ontvangen` naar `In de keuken` en daarna met `Klaar` naar de bezorglijst. Bezorgers zetten ze op `Onderweg`, `Bezorgd` en vervolgens afgerond. Afgeronde bestellingen blijven in Supabase beschikbaar voor de klantgeschiedenis.

@@ -186,9 +186,99 @@ CREATE POLICY "Owners can delete dishes"
   );
 -- DISHES SETUP END
 
+-- SHOP OPENING HOURS START
+-- Run this section in Supabase SQL Editor to enable owner-managed weekly hours.
+-- A new installation starts closed until the owner saves the schedule.
+-- ShopSettings is retained as the legacy single-schedule source; the app now
+-- reads and updates the seven rows in ShopHours.
+CREATE TABLE IF NOT EXISTS public."ShopSettings" (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id = true),
+  opening_time time,
+  closing_time time,
+  CONSTRAINT "ShopSettings_hours_check" CHECK (
+    (opening_time IS NULL AND closing_time IS NULL)
+    OR (
+      opening_time IS NOT NULL
+      AND closing_time IS NOT NULL
+      AND opening_time <> closing_time
+    )
+  )
+);
+
+INSERT INTO public."ShopSettings" (id, opening_time, closing_time)
+VALUES (true, NULL, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public."ShopSettings" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public."ShopSettings" FROM anon, authenticated;
+GRANT SELECT ON TABLE public."ShopSettings" TO anon, authenticated, service_role;
+GRANT UPDATE ON TABLE public."ShopSettings" TO authenticated;
+
+DROP POLICY IF EXISTS "Anyone can view shop hours" ON public."ShopSettings";
+CREATE POLICY "Anyone can view shop hours"
+  ON public."ShopSettings"
+  FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Owners can update shop hours" ON public."ShopSettings";
+CREATE POLICY "Owners can update shop hours"
+  ON public."ShopSettings"
+  FOR UPDATE
+  TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true');
+
+-- Store an independent opening schedule for every weekday (Sunday = 0).
+CREATE TABLE IF NOT EXISTS public."ShopHours" (
+  day_of_week smallint PRIMARY KEY CHECK (day_of_week BETWEEN 0 AND 6),
+  opening_time time,
+  closing_time time,
+  CONSTRAINT "ShopHours_hours_check" CHECK (
+    (opening_time IS NULL AND closing_time IS NULL)
+    OR (
+      opening_time IS NOT NULL
+      AND closing_time IS NOT NULL
+      AND opening_time <> closing_time
+    )
+  )
+);
+
+-- Copy the previous shared schedule to every day once; existing weekly hours
+-- are preserved when this setup section is run again.
+INSERT INTO public."ShopHours" (day_of_week, opening_time, closing_time)
+SELECT weekday.day_of_week, settings.opening_time, settings.closing_time
+FROM (VALUES (0), (1), (2), (3), (4), (5), (6)) AS weekday(day_of_week)
+CROSS JOIN public."ShopSettings" AS settings
+WHERE settings.id IS TRUE
+ON CONFLICT (day_of_week) DO NOTHING;
+
+ALTER TABLE public."ShopHours" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public."ShopHours" FROM anon, authenticated;
+GRANT SELECT ON TABLE public."ShopHours" TO anon, authenticated, service_role;
+GRANT UPDATE ON TABLE public."ShopHours" TO authenticated;
+
+DROP POLICY IF EXISTS "Anyone can view weekly shop hours" ON public."ShopHours";
+CREATE POLICY "Anyone can view weekly shop hours"
+  ON public."ShopHours"
+  FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Owners can update weekly shop hours" ON public."ShopHours";
+CREATE POLICY "Owners can update weekly shop hours"
+  ON public."ShopHours"
+  FOR UPDATE
+  TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true');
+NOTIFY pgrst, 'reload schema';
+-- SHOP OPENING HOURS END
+
 -- CUSTOMER ORDER STORAGE START
 -- Run this entire marked section in Supabase SQL Editor after the Dishes and
--- Employees sections. Keep the table, access, and function changes together.
+-- Employees and Shop Opening Hours sections. Keep the table, access, and
+-- function changes together.
 --
 -- Order status values are stored in English in the database. The website shows
 -- their Dutch labels: received = Ontvangen, preparing = In de keuken,
@@ -310,8 +400,8 @@ BEGIN
 END
 $$;
 
--- Server-only transaction: verifies menu visibility and current prices, then
--- inserts the order and all item snapshots together.
+-- Server-only transaction: checks opening hours, verifies current visible dishes
+-- and prices, then inserts the order and all item snapshots together.
 CREATE OR REPLACE FUNCTION public.create_customer_order(
   p_user_id uuid,
   p_postcode text,
@@ -343,6 +433,25 @@ BEGIN
     OR p_delivery_address IS NULL
     OR length(trim(p_delivery_address)) = 0 THEN
     RAISE EXCEPTION 'Het bezorgadres is ongeldig.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public."ShopHours" AS shop
+    WHERE shop.day_of_week =
+      EXTRACT(DOW FROM timezone('Europe/Amsterdam', now()))::integer
+      AND shop.opening_time IS NOT NULL
+      AND shop.closing_time IS NOT NULL
+      AND CASE
+        WHEN shop.closing_time > shop.opening_time THEN
+          timezone('Europe/Amsterdam', now())::time >= shop.opening_time
+          AND timezone('Europe/Amsterdam', now())::time < shop.closing_time
+        ELSE
+          timezone('Europe/Amsterdam', now())::time >= shop.opening_time
+          OR timezone('Europe/Amsterdam', now())::time < shop.closing_time
+      END
+  ) THEN
+    RAISE EXCEPTION 'De winkel is momenteel gesloten en neemt geen bestellingen aan.';
   END IF;
 
   IF p_distance_meters IS NULL OR p_distance_meters < 0 OR p_distance_meters > 6000 THEN

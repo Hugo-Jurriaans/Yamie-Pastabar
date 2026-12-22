@@ -2,9 +2,11 @@ import { dishesPath, getHeaders, getValidSession, supabaseRequest } from "./supa
 import { formatPrice } from "./dish-utils.js";
 import { getCart, clearCart } from "./cart.js";
 import { setupLogout, showUserNavigation } from "./navigation.js";
+import { getShopStatus } from "./shop.js";
 
 let currentQuote = null;
 let cartItems = [];
+let shopIsOpen = false;
 
 function getAddressFormValues() {
   const formData = new FormData(document.getElementById("delivery-form"));
@@ -88,7 +90,25 @@ function renderDeliveryQuote(quote) {
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   document.getElementById("checkout-total").textContent =
     formatPrice(subtotal + Number(quote.deliveryFee));
-  document.getElementById("place-order-button").disabled = false;
+  document.getElementById("place-order-button").disabled = !shopIsOpen;
+}
+
+async function refreshShopStatus() {
+  const statusMessage = document.getElementById("checkout-shop-status");
+
+  try {
+    const status = await getShopStatus();
+    shopIsOpen = status.isOpen === true;
+    statusMessage.textContent = status.message
+      || (shopIsOpen ? "De winkel is open." : "De winkel is gesloten.");
+  } catch (error) {
+    shopIsOpen = false;
+    statusMessage.textContent = "Winkelstatus controleren is mislukt. Bestellen is tijdelijk niet mogelijk.";
+  }
+
+  if (currentQuote) {
+    document.getElementById("place-order-button").disabled = !shopIsOpen;
+  }
 }
 
 function clearDeliveryQuote() {
@@ -165,6 +185,17 @@ function setupAddressCheck() {
         return;
       }
 
+      const currentShopStatus = await getShopStatus();
+      shopIsOpen = currentShopStatus.isOpen === true;
+      document.getElementById("checkout-shop-status").textContent =
+        currentShopStatus.message || (shopIsOpen ? "De winkel is open." : "De winkel is gesloten.");
+      if (!shopIsOpen) {
+        orderMessage.textContent = currentShopStatus.message
+          || "De winkel is gesloten en neemt momenteel geen bestellingen aan.";
+        orderButton.disabled = true;
+        return;
+      }
+
       const result = await requestOrderFunction(currentSession, {
         action: "create",
         postcode: address.postcode,
@@ -211,6 +242,8 @@ async function setupCheckout() {
       setupLogout();
       return;
     }
+
+    await refreshShopStatus();
 
     const dishIds = cart.map((item) => item.dishId);
     if (dishIds.some((id) => !/^\d+$/.test(id))) {

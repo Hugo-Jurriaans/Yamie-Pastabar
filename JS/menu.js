@@ -2,6 +2,9 @@ import { dishesPath, getHeaders, getValidSession, supabaseRequest } from "./supa
 import { formatPrice, safeImageLink } from "./dish-utils.js";
 import { setupLogout, showLoggedInUser } from "./navigation.js";
 import { getCart, saveCart } from "./cart.js";
+import { formatShopHours, getShopStatus } from "./shop.js";
+
+let shopIsOpen = false;
 
 function makeDishCard(dish) {
   const card = document.createElement("article");
@@ -34,6 +37,7 @@ function makeDishCard(dish) {
   addButton.className = "add-to-cart";
   addButton.type = "button";
   addButton.textContent = "Voeg toe";
+  addButton.disabled = !shopIsOpen;
   addButton.onclick = () => addDishToCart(dish);
 
   info.appendChild(title);
@@ -46,6 +50,11 @@ function makeDishCard(dish) {
 }
 
 function addDishToCart(dish) {
+  if (!shopIsOpen) {
+    document.getElementById("cart-message").textContent = "De winkel is gesloten en neemt momenteel geen bestellingen aan.";
+    return;
+  }
+
   const cart = getCart();
   const cartItem = cart.find((item) => item.dishId === String(dish.id));
 
@@ -151,7 +160,34 @@ function renderCart() {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   emptyMessage.hidden = cart.length > 0;
   total.textContent = formatPrice(subtotal);
-  checkoutButton.disabled = cart.length === 0;
+  checkoutButton.disabled = cart.length === 0 || !shopIsOpen;
+}
+
+async function loadShopStatus() {
+  const statusMessage = document.getElementById("shop-status-message");
+  const cartMessage = document.getElementById("cart-message");
+  statusMessage.textContent = "Openingstijden controleren...";
+
+  try {
+    const status = await getShopStatus();
+    shopIsOpen = status.isOpen === true;
+    statusMessage.textContent = status.message
+      || (shopIsOpen ? "We zijn open voor bestellingen." : "De winkel is gesloten.");
+    document.querySelectorAll(".add-to-cart").forEach((button) => {
+      button.disabled = !shopIsOpen;
+    });
+    cartMessage.textContent = shopIsOpen ? "" : "Bestellen kan alleen tijdens de openingstijden: "
+      + formatShopHours(status) + ".";
+  } catch (error) {
+    shopIsOpen = false;
+    statusMessage.textContent = "De winkelstatus kan niet worden gecontroleerd. Bestellen is tijdelijk niet mogelijk.";
+    cartMessage.textContent = "Winkelstatus controleren is mislukt: " + error.message;
+    document.querySelectorAll(".add-to-cart").forEach((button) => {
+      button.disabled = true;
+    });
+  }
+
+  renderCart();
 }
 
 function refreshCartFromMenu(dishes) {
@@ -205,6 +241,14 @@ document.getElementById("checkout-button").onclick = async () => {
   message.textContent = "";
 
   try {
+    const shopStatus = await getShopStatus();
+    if (!shopStatus.isOpen) {
+      shopIsOpen = false;
+      renderCart();
+      message.textContent = shopStatus.message;
+      return;
+    }
+
     const session = await getValidSession();
     if (!session) {
       window.location.href = "auth.html?next=checkout.html";
@@ -213,7 +257,7 @@ document.getElementById("checkout-button").onclick = async () => {
 
     window.location.href = "checkout.html";
   } catch (error) {
-    message.textContent = "Je sessie kon niet worden gecontroleerd: " + error.message;
+    message.textContent = "Winkel- of sessiecontrole is mislukt: " + error.message;
   }
 };
 
@@ -221,3 +265,5 @@ setupLogout();
 showLoggedInUser();
 renderCart();
 loadMenuDishes();
+loadShopStatus();
+window.setInterval(loadShopStatus, 60000);
