@@ -136,6 +136,73 @@
           </section>
         </div>
 
+        <section class="ingredients-management">
+          <header class="ingredients-heading">
+            <div>
+              <h2>Ingrediënten en voorraad</h2>
+              <p>Koppel ingrediënten aan gerechten. De voorraad wordt na afronding van een bestelling bijgewerkt.</p>
+            </div>
+          </header>
+
+          <div class="ingredients-management-grid">
+            <form id="ingredient-form" class="ingredient-form">
+              <h3>Ingrediënt toevoegen</h3>
+
+              <label for="ingredient-name">Naam</label>
+              <input id="ingredient-name" name="name" type="text" maxlength="120" required />
+
+              <label for="ingredient-barcode">Barcode</label>
+              <div class="ingredient-barcode-controls">
+                <input id="ingredient-barcode" name="barcode" type="text" inputmode="numeric" maxlength="32" />
+                <button id="lookup-ingredient-barcode" class="secondary-button" type="button">Zoek barcode</button>
+                <button id="scan-ingredient-barcode" class="secondary-button" type="button">Scan met camera</button>
+              </div>
+
+              <label for="ingredient-unit">Eenheid</label>
+              <select id="ingredient-unit" name="unit" required>
+                <option value="g">Gram (g)</option>
+                <option value="kg">Kilogram (kg)</option>
+                <option value="ml">Milliliter (ml)</option>
+                <option value="l">Liter (l)</option>
+                <option value="stuk">Stuk</option>
+              </select>
+
+              <label for="ingredient-stock">Huidige voorraad</label>
+              <input id="ingredient-stock" name="stock" type="number" min="0" step="0.001" value="0" required />
+
+              <label class="ingredient-important-label" for="ingredient-important">
+                <input id="ingredient-important" name="important" type="checkbox" />
+                Belangrijk ingrediënt
+              </label>
+
+              <button id="save-ingredient" class="submit-button" type="submit">Ingrediënt toevoegen</button>
+              <p id="ingredient-form-message" class="message" aria-live="polite"></p>
+            </form>
+
+            <section class="ingredient-inventory">
+              <header class="ingredient-list-heading">
+                <h3>Voorraad beheren</h3>
+                <button id="refresh-ingredients" class="secondary-button" type="button">Vernieuwen</button>
+              </header>
+              <p id="ingredient-list-message" class="menu-message" aria-live="polite">Voorraad laden...</p>
+              <div id="ingredient-list"></div>
+            </section>
+          </div>
+
+          <section class="dish-recipe-panel">
+            <h3>Ingrediënten per gerecht</h3>
+            <p>Hoeveelheid is per gerecht en gebruikt dezelfde eenheid als de voorraad.</p>
+            <label for="recipe-dish-select">Gerecht</label>
+            <select id="recipe-dish-select" required></select>
+            <div id="recipe-ingredient-list"></div>
+            <div class="recipe-actions">
+              <button id="add-recipe-ingredient" class="secondary-button" type="button">Ingrediënt toevoegen</button>
+              <button id="save-dish-recipe" class="submit-button" type="button">Recept opslaan</button>
+            </div>
+            <p id="recipe-message" class="message" aria-live="polite"></p>
+          </section>
+        </section>
+
         <div class="admin-layout employee-layout">
           <form id="employee-form" class="employee-form">
             <h2>Nieuwe medewerker</h2>
@@ -196,6 +263,15 @@
             </div>
             <p id="employee-edit-message" class="message" aria-live="polite"></p>
           </form>
+        </dialog>
+
+        <dialog id="barcode-scanner-dialog" class="barcode-scanner-dialog">
+          <div class="barcode-scanner-content">
+            <h2>Barcode scannen</h2>
+            <video id="barcode-scanner-video" playsinline muted></video>
+            <p id="barcode-scanner-message" class="message" aria-live="polite"></p>
+            <button id="stop-barcode-scanner" class="secondary-button" type="button">Camera sluiten</button>
+          </div>
         </dialog>
       </section>
     </main>

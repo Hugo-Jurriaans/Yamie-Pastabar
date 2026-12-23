@@ -40,3 +40,11 @@
 * Eigenaar kan in de Beheerspagina Openingstijden en sluitingstijden op specifieke dagen instellen.
 * Eigenaar kan op een specifieke datum of feestdag de winkel openen en sluiten.
 * Wanneer de shop is gesloten kunnen klanten geen bestellingen maken.
+
+# Stap 4: Ingrediënten en voorraad
+
+* Voer in de Supabase SQL Editor eerst de sectie `INGREDIENT INVENTORY` en daarna de bijgewerkte sectie `CUSTOMER ORDER STORAGE` uit `SUPABASE_SETUP.sql` uit. De voorraadtabellen en functies moeten bestaan voordat de menupagina de beschikbaarheid kan controleren.
+* De Eigenaar kan ingrediënten toevoegen, eenheden kiezen en de voorraad instellen of aanvullen. Een ingrediënt kan als belangrijk worden gemarkeerd; gerechten die zo'n ingrediënt niet op voorraad hebben, worden als tijdelijk niet beschikbaar getoond en kunnen niet worden besteld.
+* Koppel ingrediënten aan een gerecht met de benodigde hoeveelheid per gerecht. De voorraad en receptregel moeten dezelfde eenheid gebruiken.
+* Bij het plaatsen van een bestelling wordt het recept als momentopname opgeslagen. Wanneer de bezorger de bestelling afrondt, worden de gebruikte hoeveelheden van de voorraad afgetrokken. Ook voorraad van niet-belangrijke ingrediënten wordt bijgehouden, maar blokkeert geen bestellingen.
+* Barcodes kunnen handmatig worden opgezocht bij Open Food Facts of met de camera worden gescand. Camerascannen vereist een beveiligde verbinding (HTTPS of localhost) en browserondersteuning; handmatige barcode-invoer blijft beschikbaar als alternatief.

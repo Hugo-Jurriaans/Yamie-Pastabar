@@ -223,6 +223,259 @@
   max-width: 180px;
 }
 
+.ingredients-management {
+  margin-bottom: 32px;
+}
+
+.ingredients-heading {
+  margin-bottom: 16px;
+}
+
+.ingredients-heading h2,
+.ingredient-form h3,
+.ingredient-inventory h3,
+.dish-recipe-panel h3 {
+  margin: 0 0 8px;
+  font-family: Georgia, serif;
+  font-size: 24px;
+}
+
+.ingredients-heading p,
+.dish-recipe-panel > p {
+  margin: 0;
+  color: var(--grey);
+  font-size: 14px;
+}
+
+.ingredients-management-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.ingredient-form,
+.ingredient-inventory,
+.dish-recipe-panel {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #e5dfd2;
+  border-radius: 10px;
+  background: white;
+}
+
+.ingredient-form > label:not(.ingredient-important-label),
+.dish-recipe-panel > label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.ingredient-form input:not([type="checkbox"]),
+.ingredient-form select,
+.recipe-dish-select,
+.dish-recipe-panel > select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.ingredient-barcode-controls {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) auto auto;
+  gap: 7px;
+}
+
+.ingredient-barcode-controls .secondary-button {
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.ingredient-important-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.ingredient-important-label input,
+.ingredient-important-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--red);
+}
+
+.ingredient-form > .submit-button {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.ingredient-form .message {
+  margin-bottom: 0;
+}
+
+.ingredient-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ingredient-list-heading h3 {
+  margin: 0;
+}
+
+#ingredient-list {
+  display: grid;
+  max-height: 470px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ingredient-admin-item {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.7fr) minmax(220px, 1.3fr);
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ingredient-admin-details {
+  min-width: 0;
+}
+
+.ingredient-admin-details h4 {
+  margin: 0 0 4px;
+  font-family: Georgia, serif;
+}
+
+.ingredient-admin-details p {
+  overflow-wrap: anywhere;
+  margin: 0 0 6px;
+  color: var(--grey);
+  font-size: 12px;
+}
+
+.ingredient-stock {
+  display: block;
+  font-size: 14px;
+}
+
+.ingredient-stock-empty {
+  color: var(--red);
+}
+
+.ingredient-admin-options {
+  display: grid;
+  gap: 10px;
+}
+
+.ingredient-important-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.ingredient-stock-controls {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) auto auto;
+  gap: 6px;
+}
+
+.ingredient-stock-controls input {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.ingredient-stock-controls .secondary-button {
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.dish-recipe-panel {
+  margin-top: 20px;
+}
+
+.dish-recipe-panel > select {
+  max-width: 480px;
+}
+
+#recipe-ingredient-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.recipe-ingredient-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 0.7fr) auto;
+  gap: 8px;
+}
+
+.recipe-ingredient-row select,
+.recipe-ingredient-row input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.recipe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.barcode-scanner-dialog {
+  width: min(560px, calc(100% - 32px));
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: white;
+}
+
+.barcode-scanner-dialog::backdrop {
+  background: rgba(31, 42, 36, 0.55);
+}
+
+.barcode-scanner-content {
+  padding: 24px;
+}
+
+.barcode-scanner-content h2 {
+  margin: 0 0 14px;
+  font-family: Georgia, serif;
+}
+
+#barcode-scanner-video {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  border-radius: 8px;
+  background: #1f2a24;
+  object-fit: cover;
+}
+
 .admin-layout {
   display: grid;
   grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.2fr);
@@ -627,6 +880,10 @@
   .shop-date-management {
     grid-template-columns: 1fr;
   }
+
+  .ingredients-management-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 680px) {
@@ -659,6 +916,27 @@
   .dish-admin-item {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .ingredient-admin-item {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .ingredient-barcode-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ingredient-barcode-controls input {
+    grid-column: 1 / -1;
+  }
+
+  .recipe-ingredient-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .recipe-ingredient-row select {
+    grid-column: 1 / -1;
   }
 
   .employee-admin-item {
