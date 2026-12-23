@@ -1,6 +1,7 @@
 import { dishesPath, getHeaders, getValidSession, isOwner, supabaseRequest } from "./supabase.js";
 import { formatPrice, isSafeDishImage, safeImageLink } from "./dish-utils.js";
 import { getEmployees } from "./employees.js";
+import { setupIngredientManagement } from "./ingredients.js";
 import { clearUserNavigation, setupLogout, showUserNavigation } from "./navigation.js";
 
 const shopHoursPath = "/rest/v1/ShopHours";
@@ -14,6 +15,8 @@ const weekdayNames = [
   "vrijdag",
   "zaterdag"
 ];
+let adminDishes = [];
+let ingredientManagement = null;
 
 function makeAdminDish(dish) {
   const row = document.createElement("article");
@@ -175,9 +178,13 @@ async function loadAdminDishes() {
       { method: "GET", headers: getHeaders(session.access_token) }
     );
 
+    adminDishes = dishes;
     dishes.forEach((dish) => {
       list.appendChild(makeAdminDish(dish));
     });
+    if (ingredientManagement) {
+      ingredientManagement.refreshDishes();
+    }
     message.textContent = dishes.length ? "" : "Er zijn nog geen gerechten.";
   } catch (error) {
     message.textContent = "Gerechten laden is mislukt: " + error.message;
@@ -930,6 +937,7 @@ async function setupAdminPage() {
     });
     await loadEmployees();
     await loadAdminDishes();
+    ingredientManagement = await setupIngredientManagement(() => adminDishes);
   } catch (error) {
     message.textContent = "Eigenaarstoegang controleren is mislukt: " + error.message;
   }

@@ -5,6 +5,66 @@ import { getCart, saveCart } from "./cart.js";
 import { getShopStatus } from "./shop.js";
 
 let shopIsOpen = false;
+let menuDishes = [];
+
+function cartHasUnavailableDish() {
+  const unavailableIds = new Set(
+    menuDishes
+      .filter((dish) => !dish.stockAvailable)
+      .map((dish) => String(dish.id))
+  );
+  return getCart().some((item) => unavailableIds.has(item.dishId));
+}
+
+function updateCartAvailabilityMessage() {
+  const cartMessage = document.getElementById("cart-message");
+  if (cartHasUnavailableDish()) {
+    cartMessage.textContent = "Verwijder tijdelijk niet beschikbare gerechten uit je bestelling om verder te gaan.";
+  } else if (cartMessage.textContent.startsWith("Verwijder tijdelijk niet beschikbare gerechten")) {
+    cartMessage.textContent = "";
+  }
+}
+
+async function getStockStatus() {
+  const result = await supabaseRequest("/rest/v1/rpc/get_menu_stock_status", {
+    method: "POST",
+    headers: {
+      ...getHeaders(),
+      "Content-Type": "application/json"
+    },
+    body: "{}"
+  });
+  if (!Array.isArray(result)
+      || result.some((item) =>
+        !item
+        || typeof item.dish_id !== "string"
+        || typeof item.is_available !== "boolean"
+      )) {
+    throw new Error("De ingrediëntenvoorraad kon niet worden gecontroleerd.");
+  }
+  return new Map(result.map((item) => [item.dish_id, item.is_available]));
+}
+
+async function refreshMenuStockStatus() {
+  const stockStatus = await getStockStatus();
+  menuDishes.forEach((dish) => {
+    const isAvailable = stockStatus.get(String(dish.id));
+    if (typeof isAvailable !== "boolean") {
+      throw new Error("Voor een gerecht ontbreekt de voorraadstatus.");
+    }
+
+    dish.stockAvailable = isAvailable;
+    const card = document.querySelector('[data-dish-id="' + String(dish.id) + '"]');
+    if (!card) {
+      return;
+    }
+    const stockMessage = card.querySelector(".dish-stock-status");
+    const addButton = card.querySelector(".add-to-cart");
+    stockMessage.hidden = isAvailable;
+    addButton.dataset.stockAvailable = String(isAvailable);
+  });
+  updateShopStatus();
+}
 
 function updateShopStatus() {
   const statusMessage = document.getElementById("shop-status-message");
@@ -12,9 +72,10 @@ function updateShopStatus() {
   const addButtons = document.querySelectorAll(".add-to-cart");
 
   addButtons.forEach((button) => {
-    button.disabled = !shopIsOpen;
+    button.disabled = !shopIsOpen || button.dataset.stockAvailable !== "true";
   });
-  checkoutButton.disabled = !shopIsOpen || getCart().length === 0;
+  checkoutButton.disabled = !shopIsOpen || getCart().length === 0 || cartHasUnavailableDish();
+  updateCartAvailabilityMessage();
   statusMessage.textContent = shopIsOpen
     ? "We zijn momenteel geopend en nemen bestellingen aan."
     : "We zijn momenteel gesloten. Je kunt bestellen tijdens de openingstijden.";
@@ -42,6 +103,7 @@ async function refreshShopStatus() {
 function makeDishCard(dish) {
   const card = document.createElement("article");
   card.className = "dish-card";
+  card.dataset.dishId = String(dish.id);
 
   const imageBox = document.createElement("div");
   imageBox.className = "dish-image";
@@ -66,15 +128,22 @@ function makeDishCard(dish) {
   const price = document.createElement("strong");
   price.textContent = formatPrice(dish.price);
 
+  const stockMessage = document.createElement("p");
+  stockMessage.className = "dish-stock-status";
+  stockMessage.textContent = "Tijdelijk niet beschikbaar: een belangrijk ingrediënt is niet op voorraad.";
+  stockMessage.hidden = dish.stockAvailable;
+
   const addButton = document.createElement("button");
   addButton.className = "add-to-cart";
   addButton.type = "button";
   addButton.textContent = "Voeg toe";
+  addButton.dataset.stockAvailable = String(dish.stockAvailable);
   addButton.onclick = () => addDishToCart(dish);
 
   info.appendChild(title);
   info.appendChild(description);
   info.appendChild(price);
+  info.appendChild(stockMessage);
   info.appendChild(addButton);
   card.appendChild(imageBox);
   card.appendChild(info);
@@ -84,6 +153,11 @@ function makeDishCard(dish) {
 function addDishToCart(dish) {
   if (!shopIsOpen) {
     document.getElementById("cart-message").textContent = "Bestellen is alleen mogelijk tijdens de openingstijden.";
+    return;
+  }
+  if (!dish.stockAvailable) {
+    document.getElementById("cart-message").textContent =
+      "Dit gerecht kan tijdelijk niet worden besteld omdat een belangrijk ingrediënt op is.";
     return;
   }
 
@@ -110,7 +184,7 @@ function addDishToCart(dish) {
 
   saveCart(cart);
   renderCart();
-  document.getElementById("cart-message").textContent = "";
+  updateCartAvailabilityMessage();
 }
 
 function changeDishQuantity(dishId, change) {
@@ -192,7 +266,8 @@ function renderCart() {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   emptyMessage.hidden = cart.length > 0;
   total.textContent = formatPrice(subtotal);
-  checkoutButton.disabled = cart.length === 0 || !shopIsOpen;
+  checkoutButton.disabled = cart.length === 0 || !shopIsOpen || cartHasUnavailableDish();
+  updateCartAvailabilityMessage();
 }
 
 function refreshCartFromMenu(dishes) {
@@ -220,10 +295,18 @@ export async function loadMenuDishes() {
 
   try {
     const headers = getHeaders();
+    const stockStatus = await getStockStatus();
     const dishes = await supabaseRequest(
       dishesPath + "?select=id,title,description,price,imageLink,isVisible&isVisible=eq.true&order=title.asc",
       { method: "GET", headers: headers }
     );
+    if (dishes.some((dish) => typeof stockStatus.get(String(dish.id)) !== "boolean")) {
+      throw new Error("Voor een gerecht ontbreekt de voorraadstatus.");
+    }
+    menuDishes = dishes.map((dish) => ({
+      ...dish,
+      stockAvailable: stockStatus.get(String(dish.id))
+    }));
     refreshCartFromMenu(dishes);
     if (!dishes.length) {
       message.textContent = "Er staan nog geen gerechten op het menu.";
@@ -231,7 +314,7 @@ export async function loadMenuDishes() {
       return;
     }
 
-    dishes.forEach((dish) => {
+    menuDishes.forEach((dish) => {
       grid.appendChild(makeDishCard(dish));
     });
     message.textContent = "";
@@ -271,3 +354,9 @@ renderCart();
 loadMenuDishes();
 refreshShopStatus();
 window.setInterval(refreshShopStatus, 60 * 1000);
+window.setInterval(() => {
+  refreshMenuStockStatus().catch((error) => {
+    document.getElementById("menu-message").textContent =
+      "De voorraadstatus kon niet worden vernieuwd: " + error.message;
+  });
+}, 60 * 1000);
