@@ -11,8 +11,9 @@ const unitLabels = {
 };
 
 let ingredients = [];
-let cameraStream = null;
-let scanFrame = null;
+let scannerControls = null;
+let scannerSessionId = 0;
+let barcodeReaderLibraryPromise = null;
 let recipeLoadId = 0;
 
 async function getOwnerSession() {
@@ -250,15 +251,13 @@ async function lookupBarcode() {
 }
 
 function stopBarcodeScanner(closeDialog = true) {
-  if (scanFrame !== null) {
-    cancelAnimationFrame(scanFrame);
-    scanFrame = null;
-  }
-  if (cameraStream) {
-    cameraStream.getTracks().forEach((track) => track.stop());
-    cameraStream = null;
+  scannerSessionId += 1;
+  if (scannerControls) {
+    scannerControls.stop();
+    scannerControls = null;
   }
   const video = document.getElementById("barcode-scanner-video");
+  video.pause();
   video.srcObject = null;
   const dialog = document.getElementById("barcode-scanner-dialog");
   if (closeDialog && dialog.open) {
@@ -266,58 +265,99 @@ function stopBarcodeScanner(closeDialog = true) {
   }
 }
 
+function loadBarcodeReaderLibrary() {
+  if (window.ZXingBrowser) {
+    return Promise.resolve(window.ZXingBrowser);
+  }
+  if (barcodeReaderLibraryPromise) {
+    return barcodeReaderLibraryPromise;
+  }
+
+  barcodeReaderLibraryPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://unpkg.com/@zxing/browser@0.2.1";
+    script.onload = () => {
+      if (!window.ZXingBrowser || !window.ZXingBrowser.BrowserMultiFormatReader) {
+        barcodeReaderLibraryPromise = null;
+        reject(new Error("De barcodescanner kon niet worden geladen."));
+        return;
+      }
+      resolve(window.ZXingBrowser);
+    };
+    script.onerror = () => {
+      barcodeReaderLibraryPromise = null;
+      reject(new Error("De barcodescanner kon niet worden opgehaald. Controleer je internetverbinding."));
+    };
+    document.head.appendChild(script);
+  });
+  return barcodeReaderLibraryPromise;
+}
+
 async function scanWithCamera() {
   const message = document.getElementById("barcode-scanner-message");
+  const dialog = document.getElementById("barcode-scanner-dialog");
+  if (dialog.open) {
+    return;
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     message.textContent = "Deze browser kan geen cameratoegang gebruiken. Vul de barcode handmatig in.";
-    document.getElementById("barcode-scanner-dialog").showModal();
-    return;
-  }
-  if (!("BarcodeDetector" in window)) {
-    message.textContent = "Deze browser ondersteunt geen barcodescan. Vul de barcode handmatig in en kies ‘Zoek barcode’.";
-    document.getElementById("barcode-scanner-dialog").showModal();
+    dialog.showModal();
     return;
   }
 
-  const dialog = document.getElementById("barcode-scanner-dialog");
   const video = document.getElementById("barcode-scanner-video");
+  const sessionId = ++scannerSessionId;
   dialog.showModal();
-  message.textContent = "Camera starten...";
+  message.textContent = "Barcodescanner laden...";
   try {
-    const detector = new window.BarcodeDetector({
-      formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "itf"]
-    });
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
-      audio: false
-    });
-    video.srcObject = cameraStream;
-    await video.play();
-    message.textContent = "Richt de camera op de barcode.";
+    const zxing = await loadBarcodeReaderLibrary();
+    if (sessionId !== scannerSessionId || !dialog.open) {
+      return;
+    }
 
-    const detectBarcode = async () => {
-      if (!dialog.open || !cameraStream) {
-        return;
-      }
-      try {
-        const codes = await detector.detect(video);
-        if (codes.length && codes[0].rawValue) {
-          document.getElementById("ingredient-barcode").value = codes[0].rawValue;
-          stopBarcodeScanner();
-          await lookupBarcode();
+    message.textContent = "Camera starten. Geef toestemming als je browser daarom vraagt.";
+    const reader = new zxing.BrowserMultiFormatReader();
+    const controls = await reader.decodeFromVideoDevice(
+      undefined,
+      video,
+      (result, error, activeControls) => {
+        if (sessionId !== scannerSessionId || !dialog.open) {
           return;
         }
-      } catch (error) {
-        message.textContent = "Barcode lezen is mislukt: " + error.message;
-        stopBarcodeScanner(false);
-        return;
+        if (result) {
+          scannerControls = activeControls;
+          const barcode = result.getText().trim();
+          if (!validateBarcode(barcode)) {
+            message.textContent = "Er is geen geldige productbarcode gelezen. Richt de camera op een EAN- of UPC-barcode.";
+            stopBarcodeScanner(false);
+            return;
+          }
+          document.getElementById("ingredient-barcode").value = barcode;
+          stopBarcodeScanner();
+          lookupBarcode();
+          return;
+        }
+
+        if (error
+            && error.name !== "NotFoundException"
+            && error.name !== "ChecksumException"
+            && error.name !== "FormatException") {
+          message.textContent = "Barcode lezen is mislukt: " + error.message;
+          scannerControls = activeControls;
+          stopBarcodeScanner(false);
+        }
       }
-      scanFrame = requestAnimationFrame(detectBarcode);
-    };
-    scanFrame = requestAnimationFrame(detectBarcode);
+    );
+    if (sessionId !== scannerSessionId || !dialog.open) {
+      controls.stop();
+      return;
+    }
+    scannerControls = controls;
+    message.textContent = "Richt de camera op de barcode.";
   } catch (error) {
-    message.textContent = "Camera starten is mislukt: " + error.message;
-    stopBarcodeScanner(false);
+    if (sessionId === scannerSessionId) {
+      message.textContent = "Camera starten is mislukt: " + error.message;
+    }
   }
 }
 
