@@ -7,8 +7,8 @@
 * Daarna kan jij inloggen met uw nieuwe account, u ziet dan uw naam in de navigatebalk zitten.
 * Om de Beheerspagina te bekijken heb ik een speciale account aangemaakt die als de "eigenaar" poseert. De inloggegevens zijn als volgt.
 
-# Email: admin@admin.com
-# Wachtwoord: ADMIN123
+#### Email: admin@admin.com
+#### Wachtwoord: ADMIN123
 
 * Let er wel op dat het wachtwoord hoofdletter sensitief is.
 
@@ -25,13 +25,13 @@
 * Na de bestelling kunnen klanten hun bestellingsgeschiedenis bekijken en kunnen zij hun bestellingen opnieuw bestellen.
 * Er bestaan al accounts voor het bekijken van de keuken en bezorger pagina's.
 
-# Email: keuken@keuken.com
-# Wachtwoord: KEUKEN123
+#### Email: keuken@keuken.com
+#### Wachtwoord: KEUKEN123
 
 * Keukenpersoneel kunnen bestellingen bekijken en de status veranderen van "Ontvangen" naar "In de keuken" en vervolgens doorsturen naar bezorgers.
 
-# Email: bezorger@bezorger.com
-# Wachtwoord: BEZORGER123
+#### Email: bezorger@bezorger.com
+#### Wachtwoord: BEZORGER123
 
 * Bezorgers kunnen bestellingen bekijken en de status veranderen van "In de keuken" naar "Onderweg" en vervolgens "Bezorgd" daarna kunnen ze de bestelling afronden.
 
@@ -43,8 +43,11 @@
 
 # Stap 4: Ingrediënten en voorraad
 
-* Voer in de Supabase SQL Editor eerst de sectie `INGREDIENT INVENTORY` en daarna de bijgewerkte sectie `CUSTOMER ORDER STORAGE` uit `SUPABASE_SETUP.sql` uit. De voorraadtabellen en functies moeten bestaan voordat de menupagina de beschikbaarheid kan controleren.
-* De Eigenaar kan ingrediënten toevoegen, eenheden kiezen en de voorraad instellen of aanvullen. Een ingrediënt kan als belangrijk worden gemarkeerd; gerechten die zo'n ingrediënt niet op voorraad hebben, worden als tijdelijk niet beschikbaar getoond en kunnen niet worden besteld.
-* Koppel ingrediënten aan een gerecht met de benodigde hoeveelheid per gerecht. De voorraad en receptregel moeten dezelfde eenheid gebruiken.
-* Bij het plaatsen van een bestelling wordt het recept als momentopname opgeslagen. Wanneer de bezorger de bestelling afrondt, worden de gebruikte hoeveelheden van de voorraad afgetrokken. Ook voorraad van niet-belangrijke ingrediënten wordt bijgehouden, maar blokkeert geen bestellingen.
-* Barcodes kunnen handmatig worden opgezocht bij Open Food Facts of met de camera worden gescand. De camera-decoder wordt via ZXing geladen en scant lokaal in de browser; alleen de uitgelezen barcode wordt naar Open Food Facts gestuurd. Camerascannen vereist HTTPS of localhost, cameratoestemming en een internetverbinding om ZXing te laden. Handmatige barcode-invoer blijft beschikbaar als alternatief.
+* De eigenaar kan nu Ingredienten maken door een barcode in te voeren, zelf een naam verzinnen of een barcode the scannen.
+
+* Ik heb geen apparaat met een camera (Kan niet de website zetten op mijn telefoon), dus ik weet niet of het scannen van een barcode 100% werkt.
+
+* Nadat het ingrediënt is gemaakt kan de eigenaar vervolgens bepalen hoeveel ingrediënten er zijn.
+* Daarbij staat een "Belangrijk" checkbox, deze bepaald of een ingrediënt essentieel is om een gerecht te maken (Bijvoorbeeld Deeg voor Pizza).
+* De eigenaar kan ook ingredienten linken aan bestaande gerechten.
+* Bestellingen die worden voltooid gebruiken vervolgens de ingrediënten die de gerechten in de bestelling gebruiken.
