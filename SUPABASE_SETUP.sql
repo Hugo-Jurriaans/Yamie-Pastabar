@@ -111,6 +111,335 @@ SET name = EXCLUDED.name,
 NOTIFY pgrst, 'reload schema';
 -- EMPLOYEE TABLE INITIALIZATION END
 
+-- STAFF ROSTER START
+-- Employees set weekly unavailable days; owners assign available staff by date.
+-- Legacy one-off EmployeeUnavailability rows are left untouched because they
+-- do not imply recurring weekday availability.
+-- Run after EMPLOYEE TABLE INITIALIZATION. Run CUSTOMER ORDER STORAGE after
+-- this section and its documented prerequisites to enable roster summaries.
+CREATE TABLE IF NOT EXISTS public."EmployeeWeekdayUnavailability" (
+  employee_id uuid NOT NULL REFERENCES public."Employees"(user_id) ON DELETE CASCADE,
+  day_of_week smallint NOT NULL CHECK (day_of_week BETWEEN 0 AND 6),
+  reason text,
+  availability_start time,
+  availability_end time,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (employee_id, day_of_week),
+  CONSTRAINT "EmployeeWeekdayUnavailability_schedule_check" CHECK (
+    (
+      availability_start IS NULL
+      AND availability_end IS NULL
+      AND reason IS NOT NULL
+      AND length(trim(reason)) > 0
+    )
+    OR (
+      availability_start IS NOT NULL
+      AND availability_end IS NOT NULL
+      AND availability_start < availability_end
+      AND reason IS NULL
+    )
+  )
+);
+
+CREATE TABLE IF NOT EXISTS public."WorkRoster" (
+  work_date date NOT NULL,
+  employee_id uuid NOT NULL REFERENCES public."Employees"(user_id) ON DELETE CASCADE,
+  start_time time,
+  end_time time,
+  assigned_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  assigned_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (work_date, employee_id),
+  CONSTRAINT "WorkRoster_time_check" CHECK (
+    (start_time IS NULL AND end_time IS NULL)
+    OR (start_time IS NOT NULL AND end_time IS NOT NULL AND start_time < end_time)
+  )
+);
+
+ALTER TABLE public."EmployeeWeekdayUnavailability"
+  ADD COLUMN IF NOT EXISTS availability_start time,
+  ADD COLUMN IF NOT EXISTS availability_end time,
+  ALTER COLUMN reason DROP NOT NULL;
+ALTER TABLE public."WorkRoster"
+  ADD COLUMN IF NOT EXISTS start_time time,
+  ADD COLUMN IF NOT EXISTS end_time time;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."EmployeeWeekdayUnavailability"'::regclass
+      AND conname = 'EmployeeWeekdayUnavailability_schedule_check'
+  ) THEN
+    ALTER TABLE public."EmployeeWeekdayUnavailability"
+      ADD CONSTRAINT "EmployeeWeekdayUnavailability_schedule_check" CHECK (
+        (
+          availability_start IS NULL
+          AND availability_end IS NULL
+          AND reason IS NOT NULL
+          AND length(trim(reason)) > 0
+        )
+        OR (
+          availability_start IS NOT NULL
+          AND availability_end IS NOT NULL
+          AND availability_start < availability_end
+          AND reason IS NULL
+        )
+      );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."WorkRoster"'::regclass
+      AND conname = 'WorkRoster_time_check'
+  ) THEN
+    ALTER TABLE public."WorkRoster"
+      ADD CONSTRAINT "WorkRoster_time_check" CHECK (
+        (start_time IS NULL AND end_time IS NULL)
+        OR (start_time IS NOT NULL AND end_time IS NOT NULL AND start_time < end_time)
+      );
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS "WorkRoster_employee_date_idx"
+  ON public."WorkRoster" (employee_id, work_date);
+CREATE INDEX IF NOT EXISTS "EmployeeWeekdayUnavailability_day_idx"
+  ON public."EmployeeWeekdayUnavailability" (day_of_week, employee_id);
+
+ALTER TABLE public."EmployeeWeekdayUnavailability" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."WorkRoster" ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public."EmployeeWeekdayUnavailability", public."WorkRoster" FROM anon, authenticated;
+GRANT SELECT, DELETE ON TABLE public."EmployeeWeekdayUnavailability" TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."WorkRoster" TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."EmployeeWeekdayUnavailability", public."WorkRoster" TO service_role;
+
+DROP POLICY IF EXISTS "Employees and owners can view weekday availability" ON public."EmployeeWeekdayUnavailability";
+CREATE POLICY "Employees and owners can view weekday availability"
+  ON public."EmployeeWeekdayUnavailability"
+  FOR SELECT
+  TO authenticated
+  USING (
+    employee_id = (SELECT auth.uid())
+    OR (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true'
+  );
+
+DROP POLICY IF EXISTS "Employees and owners can remove weekday availability" ON public."EmployeeWeekdayUnavailability";
+CREATE POLICY "Employees and owners can remove weekday availability"
+  ON public."EmployeeWeekdayUnavailability"
+  FOR DELETE
+  TO authenticated
+  USING (
+    employee_id = (SELECT auth.uid())
+    OR (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true'
+  );
+
+DROP POLICY IF EXISTS "Employees and owners can view work roster" ON public."WorkRoster";
+CREATE POLICY "Employees and owners can view work roster"
+  ON public."WorkRoster"
+  FOR SELECT
+  TO authenticated
+  USING (
+    employee_id = (SELECT auth.uid())
+    OR (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true'
+  );
+
+DROP POLICY IF EXISTS "Owners can manage work roster" ON public."WorkRoster";
+CREATE POLICY "Owners can manage work roster"
+  ON public."WorkRoster"
+  FOR ALL
+  TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'is-super-admin') = 'true');
+
+DROP FUNCTION IF EXISTS public.set_employee_weekday_unavailability(smallint, text);
+CREATE OR REPLACE FUNCTION public.set_employee_weekday_availability(
+  p_day_of_week smallint,
+  p_availability_start time,
+  p_availability_end time,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Log in met je medewerkersaccount.';
+  END IF;
+  PERFORM employee.user_id
+  FROM public."Employees" AS employee
+  WHERE employee.user_id = auth.uid()
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Deze pagina is alleen beschikbaar voor medewerkers.';
+  END IF;
+  IF p_day_of_week IS NULL OR p_day_of_week NOT BETWEEN 0 AND 6 THEN
+    RAISE EXCEPTION 'Kies een weekdag.';
+  END IF;
+  IF p_availability_start IS NULL AND p_availability_end IS NULL THEN
+    IF p_reason IS NULL OR length(trim(p_reason)) = 0 OR length(trim(p_reason)) > 200 THEN
+      RAISE EXCEPTION 'Geef een reden op voor een volledige dag afwezigheid.';
+    END IF;
+  ELSIF p_availability_start IS NULL
+    OR p_availability_end IS NULL
+    OR p_availability_start >= p_availability_end
+    OR p_reason IS NOT NULL THEN
+    RAISE EXCEPTION 'Kies een geldige start- en eindtijd voor je beschikbaarheid.';
+  END IF;
+
+  INSERT INTO public."EmployeeWeekdayUnavailability" (
+    employee_id, day_of_week, reason, availability_start, availability_end
+  )
+  VALUES (
+    auth.uid(),
+    p_day_of_week,
+    NULLIF(trim(p_reason), ''),
+    p_availability_start,
+    p_availability_end
+  )
+  ON CONFLICT (employee_id, day_of_week)
+  DO UPDATE SET
+    reason = EXCLUDED.reason,
+    availability_start = EXCLUDED.availability_start,
+    availability_end = EXCLUDED.availability_end;
+
+  RETURN jsonb_build_object(
+    'day_of_week', p_day_of_week,
+    'availability_start', p_availability_start,
+    'availability_end', p_availability_end
+  );
+END;
+$$;
+
+DROP FUNCTION IF EXISTS public.set_employee_unavailability(date, text);
+REVOKE ALL ON FUNCTION public.set_employee_weekday_availability(
+  smallint, time, time, text
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_employee_weekday_availability(
+  smallint, time, time, text
+) TO authenticated;
+
+DROP FUNCTION IF EXISTS public.set_work_roster(date, uuid[]);
+CREATE OR REPLACE FUNCTION public.set_work_roster(
+  p_work_date date,
+  p_assignments jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  assigned_count integer;
+BEGIN
+  IF (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Alleen de beheerder kan het rooster aanpassen.';
+  END IF;
+  IF p_work_date IS NULL
+    OR p_work_date < timezone('Europe/Amsterdam', now())::date
+    OR p_assignments IS NULL
+    OR jsonb_typeof(p_assignments) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'De roosterdatum of medewerkerslijst is ongeldig.';
+  END IF;
+  IF jsonb_array_length(p_assignments) > 100 THEN
+    RAISE EXCEPTION 'Er kunnen maximaal 100 medewerkers per dag worden ingeroosterd.';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_to_recordset(p_assignments)
+      AS requested(employee_id uuid, start_time time, end_time time)
+    WHERE requested.employee_id IS NULL
+      OR requested.start_time IS NULL
+      OR requested.end_time IS NULL
+      OR requested.start_time >= requested.end_time
+  ) THEN
+    RAISE EXCEPTION 'Iedere ingeroosterde medewerker moet een geldige start- en eindtijd hebben.';
+  END IF;
+  IF (
+    SELECT count(DISTINCT requested.employee_id)
+    FROM jsonb_to_recordset(p_assignments)
+      AS requested(employee_id uuid, start_time time, end_time time)
+  ) <> jsonb_array_length(p_assignments) THEN
+    RAISE EXCEPTION 'Een medewerker mag maar één keer per dag worden ingeroosterd.';
+  END IF;
+  PERFORM employee.user_id
+  FROM public."Employees" AS employee
+  WHERE employee.user_id IN (
+    SELECT roster.employee_id
+    FROM public."WorkRoster" AS roster
+    WHERE roster.work_date = p_work_date
+    UNION
+    SELECT requested.employee_id
+    FROM jsonb_to_recordset(p_assignments)
+      AS requested(employee_id uuid, start_time time, end_time time)
+  )
+  ORDER BY employee.user_id
+  FOR UPDATE;
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_to_recordset(p_assignments)
+      AS requested(employee_id uuid, start_time time, end_time time)
+    LEFT JOIN public."Employees" AS employee
+      ON employee.user_id = requested.employee_id
+    WHERE employee.user_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Een gekozen medewerker bestaat niet meer.';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_to_recordset(p_assignments)
+      AS requested(employee_id uuid, start_time time, end_time time)
+    JOIN public."EmployeeWeekdayUnavailability" AS availability
+      ON availability.employee_id = requested.employee_id
+      AND availability.day_of_week = EXTRACT(DOW FROM p_work_date)::smallint
+    WHERE availability.reason IS NOT NULL
+      OR NOT (
+        requested.start_time < availability.availability_end
+        AND requested.end_time > availability.availability_start
+      )
+  ) THEN
+    RAISE EXCEPTION 'Een medewerker is op deze datum of tijdens dit tijdstip niet beschikbaar.';
+  END IF;
+
+  DELETE FROM public."WorkRoster" AS roster
+  WHERE roster.work_date = p_work_date
+    AND NOT EXISTS (
+      SELECT 1
+      FROM jsonb_to_recordset(p_assignments)
+        AS requested(employee_id uuid, start_time time, end_time time)
+      WHERE requested.employee_id = roster.employee_id
+    );
+
+  INSERT INTO public."WorkRoster" (
+    work_date, employee_id, start_time, end_time, assigned_by
+  )
+  SELECT
+    p_work_date,
+    requested.employee_id,
+    requested.start_time,
+    requested.end_time,
+    auth.uid()
+  FROM jsonb_to_recordset(p_assignments)
+    AS requested(employee_id uuid, start_time time, end_time time)
+  ON CONFLICT (work_date, employee_id)
+  DO UPDATE SET
+    start_time = EXCLUDED.start_time,
+    end_time = EXCLUDED.end_time,
+    assigned_by = EXCLUDED.assigned_by,
+    assigned_at = now();
+
+  GET DIAGNOSTICS assigned_count = ROW_COUNT;
+  RETURN jsonb_build_object('work_date', p_work_date, 'assigned_count', assigned_count);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_work_roster(date, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_work_roster(date, jsonb) TO authenticated;
+NOTIFY pgrst, 'reload schema';
+-- STAFF ROSTER END
+
 -- DISHES SETUP START
 ALTER TABLE public."Dishes" ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON TABLE public."Dishes" TO anon, authenticated;
@@ -486,9 +815,10 @@ NOTIFY pgrst, 'reload schema';
 -- INGREDIENT INVENTORY END
 
 -- CUSTOMER ORDER STORAGE START
--- Run this entire marked section in Supabase SQL Editor after the Dishes and
--- Employees, Shop Opening Hours, Shop Date Closures, and Ingredient Inventory
--- sections. Keep the tables, access policies, and functions together.
+-- Run this entire marked section in Supabase SQL Editor after DISHES SETUP,
+-- EMPLOYEE TABLE INITIALIZATION, STAFF ROSTER, SHOP OPENING HOURS,
+-- SHOP DATE CLOSURES, and INGREDIENT INVENTORY. Keep the tables, access
+-- policies, and functions together.
 -- Order status values are stored in English in the database. The website shows
 -- their Dutch labels: received = Ontvangen, preparing = In de keuken,
 -- ready_for_delivery = ready for the driver, out_for_delivery = Onderweg,
@@ -522,6 +852,17 @@ CREATE TABLE IF NOT EXISTS public."OrderItems" (
   quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 99)
 );
 
+CREATE TABLE IF NOT EXISTS public."OrderStatusEvents" (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  order_id bigint NOT NULL REFERENCES public."Orders"(id) ON DELETE CASCADE,
+  status text NOT NULL CHECK (status IN (
+    'received', 'preparing', 'ready_for_delivery',
+    'out_for_delivery', 'delivered', 'completed'
+  )),
+  changed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Preserve each ordered dish's recipe so later recipe edits do not alter
 -- the quantities deducted when that order is completed.
 CREATE TABLE IF NOT EXISTS public."OrderItemIngredients" (
@@ -537,6 +878,10 @@ CREATE INDEX IF NOT EXISTS "OrderItems_order_id_idx"
   ON public."OrderItems" (order_id);
 CREATE INDEX IF NOT EXISTS "OrderItemIngredients_ingredient_id_idx"
   ON public."OrderItemIngredients" (ingredient_id);
+CREATE INDEX IF NOT EXISTS "OrderStatusEvents_order_status_changed_at_idx"
+  ON public."OrderStatusEvents" (order_id, status, changed_at DESC);
+CREATE INDEX IF NOT EXISTS "OrderStatusEvents_changed_at_idx"
+  ON public."OrderStatusEvents" (changed_at DESC);
 
 ALTER TABLE public."Orders"
   ALTER COLUMN status SET DEFAULT 'received';
@@ -570,10 +915,11 @@ ALTER TABLE public."Orders"
 ALTER TABLE public."Orders" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."OrderItems" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."OrderItemIngredients" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."OrderStatusEvents" ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE public."Orders", public."OrderItems", public."OrderItemIngredients" FROM anon, authenticated;
+REVOKE ALL ON TABLE public."Orders", public."OrderItems", public."OrderItemIngredients", public."OrderStatusEvents" FROM anon, authenticated;
 GRANT SELECT ON TABLE public."Orders", public."OrderItems" TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."Orders", public."OrderItems", public."OrderItemIngredients" TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."Orders", public."OrderItems", public."OrderItemIngredients", public."OrderStatusEvents" TO service_role;
 
 DROP POLICY IF EXISTS "Customers can view their own orders" ON public."Orders";
 CREATE POLICY "Customers can view their own orders"
@@ -595,6 +941,140 @@ CREATE POLICY "Customers can view their own order items"
         AND customer_order.user_id = (SELECT auth.uid())
     )
   );
+
+CREATE OR REPLACE FUNCTION public.get_roster_day_summary(p_work_date date)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  previous_date date := p_work_date - 7;
+  kitchen_count integer;
+  delivery_count integer;
+  completed_orders integer;
+  sales_total numeric(12, 2);
+BEGIN
+  IF (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Alleen de beheerder kan roostergegevens bekijken.';
+  END IF;
+  IF p_work_date IS NULL THEN
+    RAISE EXCEPTION 'Kies een geldige roosterdatum.';
+  END IF;
+
+  SELECT
+    count(*) FILTER (WHERE employee.role = 'Keuken')::integer,
+    count(*) FILTER (WHERE employee.role = 'Bezorger')::integer
+  INTO kitchen_count, delivery_count
+  FROM public."WorkRoster" AS roster
+  JOIN public."Employees" AS employee ON employee.user_id = roster.employee_id
+  WHERE roster.work_date = previous_date;
+
+  SELECT count(*)::integer, COALESCE(sum(customer_order.total), 0)
+  INTO completed_orders, sales_total
+  FROM public."Orders" AS customer_order
+  WHERE timezone('Europe/Amsterdam', customer_order.created_at)::date = previous_date
+    AND customer_order.status = 'completed';
+
+  RETURN jsonb_build_object(
+    'previous_date', previous_date,
+    'kitchen_count', COALESCE(kitchen_count, 0),
+    'delivery_count', COALESCE(delivery_count, 0),
+    'completed_orders', COALESCE(completed_orders, 0),
+    'sales_total', COALESCE(sales_total, 0)
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_roster_day_summary(date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_roster_day_summary(date) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_employee_performance()
+RETURNS TABLE(
+  employee_id uuid,
+  employee_name text,
+  role text,
+  completed_orders bigint,
+  average_seconds numeric
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF (auth.jwt() -> 'app_metadata' ->> 'is-super-admin') IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Alleen de beheerder kan medewerkersprestaties bekijken.';
+  END IF;
+
+  RETURN QUERY
+  WITH completions AS (
+    SELECT
+      event.changed_by AS employee_id,
+      event.order_id,
+      event.status,
+      event.changed_at,
+      employee.role,
+      CASE
+        WHEN event.status = 'ready_for_delivery' THEN (
+          SELECT COALESCE(preparing.changed_at, customer_order.created_at)
+          FROM public."Orders" AS customer_order
+          LEFT JOIN LATERAL (
+            SELECT previous_event.changed_at
+            FROM public."OrderStatusEvents" AS previous_event
+            WHERE previous_event.order_id = event.order_id
+              AND previous_event.status = 'preparing'
+              AND previous_event.changed_at <= event.changed_at
+            ORDER BY previous_event.changed_at DESC
+            LIMIT 1
+          ) AS preparing ON true
+          WHERE customer_order.id = event.order_id
+        )
+        WHEN event.status = 'delivered' THEN (
+          SELECT previous_event.changed_at
+          FROM public."OrderStatusEvents" AS previous_event
+          WHERE previous_event.order_id = event.order_id
+            AND previous_event.status = 'out_for_delivery'
+            AND previous_event.changed_at <= event.changed_at
+          ORDER BY previous_event.changed_at DESC
+          LIMIT 1
+        )
+        ELSE NULL
+      END AS started_at
+    FROM public."OrderStatusEvents" AS event
+    JOIN public."Employees" AS employee ON employee.user_id = event.changed_by
+    WHERE event.changed_at >= now() - interval '30 days'
+      AND (
+        (employee.role = 'Keuken' AND event.status = 'ready_for_delivery')
+        OR (employee.role = 'Bezorger' AND event.status = 'delivered')
+      )
+  ),
+  employee_totals AS (
+    SELECT
+      completion.employee_id,
+      count(*) AS completed_count,
+      avg(extract(epoch FROM (completion.changed_at - completion.started_at)))
+        FILTER (WHERE completion.started_at IS NOT NULL
+          AND completion.started_at <= completion.changed_at) AS average_duration
+    FROM completions AS completion
+    GROUP BY completion.employee_id
+  )
+  SELECT
+    employee.user_id,
+    employee.name,
+    employee.role,
+    COALESCE(totals.completed_count, 0),
+    round(totals.average_duration::numeric, 0)
+  FROM public."Employees" AS employee
+  LEFT JOIN employee_totals AS totals ON totals.employee_id = employee.user_id
+  ORDER BY employee.role, COALESCE(totals.completed_count, 0) DESC,
+    totals.average_duration ASC NULLS LAST, employee.name;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_employee_performance() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_employee_performance() TO authenticated;
 
 DO $$
 DECLARE
@@ -867,6 +1347,9 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'De bestelling is ondertussen gewijzigd of bestaat niet meer.';
   END IF;
+
+  INSERT INTO public."OrderStatusEvents" (order_id, status, changed_by)
+  VALUES (p_order_id, updated_status, p_user_id);
 
   IF p_new_status = 'completed' THEN
     -- This deduction commits atomically with the completed status transition.

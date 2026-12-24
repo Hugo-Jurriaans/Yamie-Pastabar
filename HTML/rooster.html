@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mijn rooster - Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/navigation.css" />
+    <link rel="stylesheet" href="../CSS/roster.css" />
+  </head>
+  <body>
+    <header class="menu-header">
+      <div class="brand-group">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <span id="user-name" class="logged-in-name" hidden></span>
+      </div>
+      <nav>
+        <a href="index.html">Menu</a>
+        <a id="orders-link" href="orders.html" hidden>Mijn bestellingen</a>
+        <a id="login-link" href="auth.html">Inloggen</a>
+        <a id="admin-link" href="admin.html" hidden>Admin</a>
+        <a id="delivery-link" href="bezorger.html" hidden>Bezorger</a>
+        <a id="kitchen-link" href="keuken.html" hidden>Keuken</a>
+        <a id="roster-link" class="active" href="rooster.html" hidden>Mijn rooster</a>
+        <a id="roster-management-link" href="rooster-beheer.html" hidden>Roosterbeheer</a>
+        <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
+      </nav>
+    </header>
+
+    <main class="roster-page">
+      <section id="roster-access-message" class="roster-panel" aria-live="polite">
+        Medewerkerstoegang controleren...
+      </section>
+
+      <section id="employee-roster" hidden>
+        <header class="roster-heading">
+          <p class="small-title">Beschikbaarheid</p>
+          <h1>Mijn rooster</h1>
+          <p>Geef aan op welke weekdagen je niet kunt werken en waarom. Dit geldt elke week.</p>
+        </header>
+
+        <div class="roster-columns">
+          <form id="unavailability-form" class="roster-panel">
+            <h2>Weekdag doorgeven</h2>
+            <label for="unavailable-weekday">Ik kan niet werken op</label>
+            <select id="unavailable-weekday" name="weekday" required>
+              <option value="">Kies een weekdag</option>
+              <option value="1">Maandag</option>
+              <option value="2">Dinsdag</option>
+              <option value="3">Woensdag</option>
+              <option value="4">Donderdag</option>
+              <option value="5">Vrijdag</option>
+              <option value="6">Zaterdag</option>
+              <option value="0">Zondag</option>
+            </select>
+
+            <label for="weekday-availability-mode">Beschikbaarheid</label>
+            <select id="weekday-availability-mode" name="availabilityMode" required>
+              <option value="available">Ik kan werken binnen een tijdsvenster</option>
+              <option value="unavailable">Ik kan deze hele dag niet werken</option>
+            </select>
+
+            <div id="availability-time-fields" class="availability-time-fields">
+              <label for="weekday-availability-start">Beschikbaar vanaf</label>
+              <input id="weekday-availability-start" name="availabilityStart" type="time" />
+              <label for="weekday-availability-end">Beschikbaar tot</label>
+              <input id="weekday-availability-end" name="availabilityEnd" type="time" />
+            </div>
+
+            <div id="availability-reason-fields" hidden>
+              <label for="unavailable-reason">Reden</label>
+              <select id="unavailable-reason" name="reason">
+                <option value="">Kies een reden</option>
+                <option value="School">School</option>
+                <option value="Sport">Sport</option>
+                <option value="Anders">Anders</option>
+              </select>
+              <input id="unavailable-reason-other" name="reasonOther" type="text" maxlength="200" placeholder="Geef de reden op" hidden />
+            </div>
+
+            <button id="save-unavailability" class="submit-button" type="submit">Beschikbaarheid opslaan</button>
+            <p id="unavailability-message" class="message" aria-live="polite"></p>
+          </form>
+
+          <section class="roster-panel">
+            <h2>Mijn diensten</h2>
+            <p id="my-roster-message" class="roster-message" aria-live="polite">Rooster laden...</p>
+            <div id="my-roster-list" class="roster-list"></div>
+          </section>
+        </div>
+
+        <section class="roster-panel unavailability-list-panel">
+          <h2>Mijn wekelijkse verhinderingen</h2>
+          <p id="my-unavailability-message" class="roster-message" aria-live="polite">Beschikbaarheid laden...</p>
+          <div id="my-unavailability-list" class="roster-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="../JS/roster.js"></script>
+  </body>
+</html>
