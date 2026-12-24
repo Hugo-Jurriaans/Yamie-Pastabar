@@ -8,6 +8,8 @@ export async function showUserNavigation(session) {
   const adminLink = document.getElementById("admin-link");
   const deliveryLink = document.getElementById("delivery-link");
   const kitchenLink = document.getElementById("kitchen-link");
+  const rosterLink = document.getElementById("roster-link");
+  const rosterManagementLink = document.getElementById("roster-management-link");
   const logoutButton = document.getElementById("logout-button");
 
   if (!userName) {
@@ -26,6 +28,12 @@ export async function showUserNavigation(session) {
   }
   if (adminLink) {
     adminLink.hidden = !isOwner(session.user);
+  }
+  if (rosterLink) {
+    rosterLink.hidden = true;
+  }
+  if (rosterManagementLink) {
+    rosterManagementLink.hidden = !isOwner(session.user);
   }
 
   if (deliveryLink) {
@@ -49,6 +57,9 @@ export async function showUserNavigation(session) {
       if (kitchenLink) {
         kitchenLink.hidden = employee.role !== "Keuken";
       }
+      if (rosterLink) {
+        rosterLink.hidden = false;
+      }
     }
   }
 
@@ -62,6 +73,8 @@ export function clearUserNavigation() {
   const adminLink = document.getElementById("admin-link");
   const deliveryLink = document.getElementById("delivery-link");
   const kitchenLink = document.getElementById("kitchen-link");
+  const rosterLink = document.getElementById("roster-link");
+  const rosterManagementLink = document.getElementById("roster-management-link");
   const logoutButton = document.getElementById("logout-button");
 
   if (userName) {
@@ -82,6 +95,12 @@ export function clearUserNavigation() {
   }
   if (kitchenLink) {
     kitchenLink.hidden = true;
+  }
+  if (rosterLink) {
+    rosterLink.hidden = true;
+  }
+  if (rosterManagementLink) {
+    rosterManagementLink.hidden = true;
   }
   if (logoutButton) {
     logoutButton.hidden = true;

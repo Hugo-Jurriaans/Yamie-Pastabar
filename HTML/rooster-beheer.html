@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Roosterbeheer - Yamie Pastabar</title>
+    <link rel="stylesheet" href="../CSS/shared.css" />
+    <link rel="stylesheet" href="../CSS/navigation.css" />
+    <link rel="stylesheet" href="../CSS/roster.css" />
+  </head>
+  <body>
+    <header class="menu-header">
+      <div class="brand-group">
+        <a class="logo" href="index.html">Yamie <span>Pastabar</span></a>
+        <span id="user-name" class="logged-in-name" hidden></span>
+      </div>
+      <nav>
+        <a href="index.html">Menu</a>
+        <a id="orders-link" href="orders.html" hidden>Mijn bestellingen</a>
+        <a id="login-link" href="auth.html">Inloggen</a>
+        <a id="admin-link" href="admin.html" hidden>Admin</a>
+        <a id="delivery-link" href="bezorger.html" hidden>Bezorger</a>
+        <a id="kitchen-link" href="keuken.html" hidden>Keuken</a>
+        <a id="roster-link" href="rooster.html" hidden>Mijn rooster</a>
+        <a id="roster-management-link" class="active" href="rooster-beheer.html" hidden>Roosterbeheer</a>
+        <button id="logout-button" class="logout-button" type="button" hidden>Uitloggen</button>
+      </nav>
+    </header>
+
+    <main class="roster-page">
+      <section id="roster-access-message" class="roster-panel" aria-live="polite">
+        Beheerdersrechten controleren...
+      </section>
+
+      <section id="roster-management" hidden>
+        <header class="roster-heading">
+          <p class="small-title">Beheer</p>
+          <h1>Roosterbeheer</h1>
+          <p>Selecteer per datum de beschikbare medewerkers die komen werken.</p>
+        </header>
+
+        <section class="roster-panel roster-date-panel">
+          <label for="roster-date">Roosterdatum</label>
+          <input id="roster-date" type="date" required />
+          <div id="staffing-summary" class="staffing-summary" aria-live="polite">
+            Kies een datum om de bezettingssuggestie te laden.
+          </div>
+        </section>
+
+        <form id="work-roster-form" class="roster-panel">
+          <header class="roster-section-heading">
+            <div>
+              <h2>Medewerkers voor deze datum</h2>
+              <p>Stel per medewerker de diensttijd in; de eindtijd moet na de starttijd liggen. De dienst moet overlappen met de wekelijkse beschikbaarheid. Volledige verhinderingen kunnen niet worden ingepland.</p>
+            </div>
+            <button id="save-work-roster" class="submit-button" type="submit">Rooster opslaan</button>
+          </header>
+          <p id="roster-management-message" class="roster-message" aria-live="polite">Medewerkers laden...</p>
+          <div id="available-staff-list" class="available-staff-list"></div>
+        </form>
+
+        <section class="roster-panel performance-panel">
+          <h2>Medewerkersprestaties · laatste 30 dagen</h2>
+          <p>Keuken: bestellingen die op ‘Klaar voor bezorger’ zijn gezet. Bezorgingstijd: van ‘Onderweg’ tot ‘Bezorgd’.</p>
+          <div class="performance-columns">
+            <section>
+              <h3>Keuken</h3>
+              <div id="kitchen-performance" class="performance-list"></div>
+            </section>
+            <section>
+              <h3>Bezorgers</h3>
+              <div id="delivery-performance" class="performance-list"></div>
+            </section>
+          </div>
+          <p id="performance-message" class="roster-message" aria-live="polite">Prestaties laden...</p>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="../JS/roster.js"></script>
+  </body>
+</html>
